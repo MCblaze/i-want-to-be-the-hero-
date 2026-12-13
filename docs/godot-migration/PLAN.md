@@ -1,6 +1,6 @@
 # Godot migration plan: I Want to Be the Hero
 
-Status: DRAFT, approved in outline by the Creative Director on 2026-12-13. Nothing here is accepted work.
+Status (2026-12-13): the outline was approved by the Creative Director. Phases 0-2 are set up and the Phase 4 mechanics port is merged to `main` (PR 1, merge `f1a139e`). Merged is not accepted: the port is not play-tested, the sound is unheard, and art rights are UNKNOWN. Acceptance of the port is the Creative Director's call. See PARITY.md for the port status table and `godot/README.md` for what is not done.
 Goal: a clean Godot 4 project at feature parity, ready for the gameplay revamp. The revamp itself is out of scope.
 
 ## Source of truth (audit result, see PARITY.md)

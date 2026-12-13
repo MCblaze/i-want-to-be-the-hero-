@@ -21,7 +21,7 @@ UNVERIFIED: whether Unity enemies and boss reach web parity; Unity Play Mode was
 - docs: 42 MB including concept art (OpenAI-generated, not production assets) and audio manifests.
 - Provenance (from CREDITS.md): project and AI-generated assets; final client-use rights NOT confirmed by the owner. Procedural audio is original; listening acceptance pending.
 
-## Godot port status (2026-12-13, branch feat/godot-migration)
+## Godot port status (2026-12-13, merged to main in PR 1)
 Mechanics ported from the web build into `godot/` and checked by `godot/tests/run_tests.gd` (135 checks, 0 failures; mutation-checked: changing GRAVITY or a sound parameter makes it fail).
 
 | Area | Status | Evidence |
