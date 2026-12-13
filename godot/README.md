@@ -10,6 +10,13 @@ Pinned engine: Godot 4.8-stable (see `../docs/godot-migration/GODOT-PIN.md`). No
 `Godot_v4.8-stable_win64_console.exe --headless --path godot --script res://tests/run_tests.gd` (exit code 0 = pass).
 The parity tests replay 5 scripted/fuzzed scenarios and compare player, enemy and boss state, animation frames and sound events with traces recorded from the web build's real `web/game.js`. Regenerate the traces with `node tools/gen-parity-trace.cjs`.
 
+## Touch controls
+`scripts/touch_controls.gd` ports the web build's on-screen buttons (left, right, dash, hit, jump) and the pause button, laid out in the 1280x720 viewport like the web CSS. They press the same InputMap actions as the keyboard, support several fingers at once, and release when play ends. They show when the device reports a touchscreen or after the first touch; `-- --touch` forces them on a desktop. The title/result panel button can be tapped or clicked. Portrait windows show the web build's "turn your tablet sideways" notice. The project turns off touch/mouse emulation so one tap is never counted twice.
+
+## Web export
+Needs the 4.8-stable export templates (Web only is enough; see `docs/godot-migration/GODOT-PIN.md`). Preset `Web` in `export_presets.cfg` is single-threaded, so it does not need special server headers. Build:
+`Godot_v4.8-stable_win64_console.exe --headless --path godot --export-release Web build/web/index.html`, then serve `godot/build/web/` over http (opening the file directly will not work). `godot/build/` is git-ignored. Size: about 7 MB game package plus a 32 MB engine file. CI does not build it (the templates are about 1.3 GB).
+
 ## CI
 `.github/workflows/godot-tests.yml` runs on pull requests that touch `godot/`, `web/game.js`, `web/animations.js` or the trace generator (and on manual dispatch). Job `godot-tests` downloads Godot 4.8-stable for Linux, checks its SHA-256, imports the project and runs the suite (fails unless the log says `0 failures`). Job `web-golden-traces` runs the web animation tests, regenerates the golden traces from the real web build and fails if they differ from the committed ones. First run on PR 1: both passed.
 
@@ -21,10 +28,10 @@ The parity tests replay 5 scripted/fuzzed scenarios and compare player, enemy an
 - Screenshot for review: `... --path godot --resolution 1280x720 -- --screenshot=<file.png> --scene-state=title|playing|spark|boss|won --frames=90`.
 
 ## Not ported yet / not verified
-- Tablet touch controls and the on-screen pause button (the Esc key pauses).
+- Touch controls are ported (see below) but have only been exercised by automated tests and desktop screenshots, not on a real touch device.
 - Web fallback sprites (used only when a sheet fails to load) and the animation viewer page.
 - Font is Godot's default, not Trebuchet MS/Impact, so text metrics differ slightly from the web.
 - Sound is synthesized to match the web tone parameters (verified by parameter, not by ear). Listening acceptance is pending.
 - Camera follow and screen shake are ported but not covered by parity traces (only gameplay state is).
 - Not play-tested by a human in the editor window. Screenshots were rendered via the CLI hook above.
-- No web export: needs 4.8 export templates (not downloaded).
+- Web export builds and loads in desktop Chrome (title screen, click-to-start, play screen). Not tested on a phone/tablet, with keyboard play in the browser, or with audio in the browser. Not hosted anywhere.

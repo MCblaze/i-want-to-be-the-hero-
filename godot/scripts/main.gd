@@ -8,6 +8,7 @@ const STORY := "The Hero Spark is waiting in the Sunleaf Ruins. Find it, master 
 
 var sim: GameSim
 var sfx: Sfx
+var touch: TouchControls
 var manifest: Dictionary
 var sheets: Dictionary = {}  # character id -> Texture2D
 var bg: Texture2D
@@ -44,7 +45,17 @@ func _ready() -> void:
 	sfx = Sfx.new()
 	add_child(sfx)
 	sim.rng.randomize()
+	touch = TouchControls.new()
+	touch.sim = sim
+	touch.start_requested.connect(_on_start_requested)
+	touch.pause_requested.connect(func() -> void: sim.toggle_pause())
+	add_child(touch)
 	_handle_cli()
+
+
+func _on_start_requested() -> void:
+	sim.start_game()
+	_drain_sound()
 
 
 func _register_actions() -> void:
@@ -74,6 +85,7 @@ func _register_actions() -> void:
 
 
 ## Dev/CI hooks: `-- --screenshot=<path> --scene-state=<playing|won> --frames=<n>` renders and saves one frame.
+## `-- --touch` shows the on-screen controls on a desktop; `--touch-hold=jump,right` draws them pressed.
 func _handle_cli() -> void:
 	var args := OS.get_cmdline_user_args()
 	var shot := ""
@@ -86,6 +98,13 @@ func _handle_cli() -> void:
 			want = a.substr(14)
 		elif a.begins_with("--frames="):
 			frames = int(a.substr(9))
+		elif a == "--touch":
+			touch.force_visible = true  # show the on-screen controls on a desktop
+		elif a.begins_with("--touch-hold="):  # screenshot aid: draw these buttons as pressed
+			var n := 100
+			for id in a.substr(13).split(","):
+				touch.held[n] = id
+				n += 1
 	if shot == "":
 		return
 	if want != "title":
