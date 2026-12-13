@@ -11,6 +11,7 @@ const CRUMBLE_STAND := 0.5
 const CRUMBLE_RETURN := 3.0
 const BRIDGE_LEAD := 0.9
 const BRIDGE_STEP := 0.48
+const RUN_SLOWDOWN := 0.38  # fraction of the run animation speed removed
 
 class LPlat extends GameSim.Box:
 	var kind: String = "ledge"
@@ -72,6 +73,8 @@ var arena_min: float = 4110.0
 var arena_max: float = 5010.0
 var gate: Box = null
 var zones: Array = []
+var step_dust: float = 0.0
+var was_grounded: bool = true
 var spring_hold: float = 0.0  # a spring bounce is not cut short when the jump key is let go (the parent cuts rising jumps)
 
 
@@ -212,6 +215,30 @@ func _make_extra(d: Dictionary) -> Extra:
 	return e
 
 
+## Longer sword reach than the original (110 px instead of 70); only the revamped level uses it.
+func attack_hitbox() -> Box:
+	if not _loaded:
+		return super.attack_hitbox()
+	var p := player
+	return Box.new(p.x + p.w - 4.0 if p.dir > 0 else p.x - 106.0, p.y + 2.0, 110.0, 58.0)
+
+
+## The sheet's run cycle plays too fast for the level; slow it (looks calmer, same frames).
+func _update_animations(dt: float) -> void:
+	super._update_animations(dt)
+	if _loaded and player.animation.clip_name == "run":
+		var a := player.animation
+		var rate := maxf(0.5, absf(player.vx) / 285.0)
+		a.time = maxf(0.0, a.time - dt * rate * RUN_SLOWDOWN)
+
+
+func _dust(x: float, y: float, n: int, spread: float) -> void:
+	for i in n:
+		var k := float(i) - (n - 1) / 2.0
+		particles.append({"x": x + k * 5.0, "y": y, "vx": k * spread, "vy": -28.0 - absf(k) * 6.0,
+			"life": 0.34, "max": 0.45, "color": "#d6c797", "size": 3.0})
+
+
 func zone_at(x: float) -> Dictionary:
 	for z in zones:
 		if x >= float(z["x0"]) and x < float(z["x1"]):
@@ -283,6 +310,13 @@ func update(dt: float, inp: Dictionary) -> void:
 	super.update(dt, inp)
 	if state != "playing":
 		return
+	step_dust -= dt
+	if player.grounded and absf(player.vx) > 150.0 and step_dust <= 0.0:
+		step_dust = 0.16
+		_dust(player.x + player.w / 2.0 - player.dir * 10.0, player.y + player.h - 2.0, 2, 14.0)
+	if player.grounded and not was_grounded:
+		_dust(player.x + player.w / 2.0, player.y + player.h - 2.0, 5, 40.0)
+	was_grounded = player.grounded
 	_springs(dt)
 	_seeds()
 	_checkpoints()

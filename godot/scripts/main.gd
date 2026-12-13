@@ -9,6 +9,8 @@ const STORY := "The Hero Spark is waiting in the Sunleaf Ruins. Find it, master 
 var sim: GameSim
 var lsim: LevelSim  # same object as sim when the revamped level is loaded, else null
 var lr: LevelRenderer
+var idle_t := 0.0  # seconds Logan has stood still: after a few he turns to the player and waves
+var wave_anim: HeroAnim
 var legacy := false  # `-- --legacy` plays the original 5100 px parity level
 var level_path := "res://levels/sunleaf_1.json"
 var sfx: Sfx
@@ -195,6 +197,15 @@ func _physics_process(_delta: float) -> void:
 	sim.update(1.0 / 60.0, inp)
 	if lsim != null:
 		lr.update(lsim, 1.0 / 60.0)
+		var still: bool = sim.state == "playing" and not sim.paused and sim.player.grounded and absf(sim.player.vx) < 5.0 \
+			and not (inp["left"] or inp["right"] or inp["jump"] or inp["attack_pressed"] or inp["dash_pressed"])
+		idle_t = idle_t + 1.0 / 60.0 if still else 0.0
+		if wave_anim == null:
+			wave_anim = HeroAnim.new(sim.anim_defs["logan"])
+		if idle_t > 3.0:
+			wave_anim.play("victory").update(1.0 / 60.0)
+		else:
+			wave_anim.play("victory", true)
 	_drain_sound()
 
 
@@ -360,15 +371,34 @@ func _draw_entities() -> void:
 	var pa := 0.4 if (p.invulnerable > 0.0 and int(floor(p.invulnerable * 18.0)) % 2 != 0) else 1.0
 	if p.has_spark:
 		_draw_glow(p.x - cam + p.w / 2.0, p.y + p.h / 2.0, 54.0, Color8(255, 209, 92))
-	_draw_anim("logan", p.animation, p.x - cam + p.w / 2.0, p.y + p.h, p.dir, pa)
+	if lsim != null and idle_t > 3.0 and wave_anim != null:
+		# fourth wall: after a few idle seconds Logan grins and waves at the player, with a little bob
+		var bob := sin(idle_t * 5.0) * 2.0
+		_draw_anim("logan", wave_anim, p.x - cam + p.w / 2.0, p.y + p.h + bob, p.dir, pa)
+		var hx := p.x - cam + p.w / 2.0 - 4.0
+		for k in 3:
+			var ph := fposmod(idle_t * 0.8 + k * 0.33, 1.0)
+			_draw_glow(hx + (k - 1) * 14.0, p.y - 14.0 - ph * 40.0, 8.0, Color(1.0, 0.8, 0.9, 1.0 - ph))
+	else:
+		_draw_anim("logan", p.animation, p.x - cam + p.w / 2.0, p.y + p.h, p.dir, pa)
 	var age := GameSim.ATTACK_DURATION - p.attack_timer
 	if p.attack_timer > 0.0 and age >= GameSim.ATTACK_ACTIVE_START and age < GameSim.ATTACK_ACTIVE_END:
-		var cx := p.x - cam + p.w / 2.0 + p.dir * 38.0
+		var long := lsim != null
+		var reach := 58.0 if long else 38.0
+		var rad := 56.0 if long else 32.0
+		var cx := p.x - cam + p.w / 2.0 + p.dir * reach
 		var cy := p.y + 31.0
 		var col := Color("fff4a8") if p.has_spark else Color("ead49c")
-		var a0 := -1.1 if p.dir > 0 else PI - 1.1
-		var a1 := 1.1 if p.dir > 0 else PI + 1.1
-		draw_arc(Vector2(cx, cy), 32.0, a0, a1, 16, col, 4.0)
+		var prog := clampf((age - GameSim.ATTACK_ACTIVE_START) / (GameSim.ATTACK_ACTIVE_END - GameSim.ATTACK_ACTIVE_START), 0.0, 1.0)
+		for k in (4 if long else 1):  # a fading trail of arcs, thinnest and faintest last
+			var back := k * 0.16
+			var a0 := (-1.25 + back) if p.dir > 0 else PI - 1.25 + back
+			var a1 := (1.25 - back * 0.4) if p.dir > 0 else PI + 1.25 - back * 0.4
+			var c2 := Color(col, (1.0 - k * 0.24) * (1.0 - prog * 0.5))
+			draw_arc(Vector2(cx, cy), rad - k * 5.0, a0, a1, 20, c2, 6.0 - k)
+		if long:
+			var tip := Vector2(cx + p.dir * rad * 0.8, cy)
+			_draw_glow(tip.x, tip.y, 34.0 + prog * 18.0, Color(1.0, 0.95, 0.6, 0.8 * (1.0 - prog)))
 
 
 func _draw_particles() -> void:

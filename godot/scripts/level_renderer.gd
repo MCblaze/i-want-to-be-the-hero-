@@ -83,37 +83,14 @@ func draw_background(c: CanvasItem, sim: LevelSim) -> void:
 	var sx := clampf(cam / maxf(1.0, sim.world_width - W), 0.0, 1.0) * (bg.get_width() - src_w)
 	c.draw_texture_rect_region(bg, Rect2(0, 0, W, H), Rect2(sx, 0, src_w, bg.get_height()))
 	var g := grade(sim)
-	# depth layers (far to near), each a flat silhouette whose tint gets darker towards the camera
-	for p in peaks:
-		var x: float = p["x"] - cam * 0.08
-		x = fposmod(x, 60 * 520.0) - 400.0
-		if x > W or x + p["w"] < 0.0:
-			continue
-		c.draw_colored_polygon(PackedVector2Array([Vector2(x, 470), Vector2(x + p["w"] * 0.5, 470 - p["h"]), Vector2(x + p["w"], 470)]),
-			Color(0.12, 0.30, 0.31, 0.18).lerp(Color(g.r, g.g, g.b, 0.18), 0.25))
-	for r in ruins:
-		var x2: float = r["x"] - cam * 0.22
-		x2 = fposmod(x2, 70 * 470.0) - 300.0
-		if x2 > W or x2 + r["w"] < 0.0:
-			continue
-		var col := Color(0.07, 0.21, 0.20, 0.16).lerp(Color(g.r, g.g, g.b, 0.16), 0.25)
-		c.draw_rect(Rect2(x2, 560 - r["h"], r["w"], r["h"] + 80), col)
-		if r["arch"]:
-			c.draw_circle(Vector2(x2 + r["w"] * 0.5, 600), r["w"] * 0.25, Color(0.03, 0.12, 0.12, 0.75))
-			c.draw_rect(Rect2(x2 + r["w"] * 0.25, 600, r["w"] * 0.5, 60), Color(0.03, 0.12, 0.12, 0.75))
+	# second, closer copy of the scene drifting faster and a little larger gives real depth (no flat shapes)
+	var sx2 := clampf(cam / maxf(1.0, sim.world_width - W), 0.0, 1.0) * (bg.get_width() - src_w * 0.8)
+	c.draw_texture_rect_region(bg, Rect2(-40, -20, W + 80.0, H + 40.0), Rect2(sx2, bg.get_height() * 0.12, src_w * 0.8, bg.get_height() * 0.88), Color(1, 1, 1, 0.34))
 	# light shafts
 	for i in 7:
 		var lx := fposmod(i * 410.0 - cam * 0.30 + sin(t * 0.2 + i) * 20.0, W + 400.0) - 200.0
 		var a := 0.045 + 0.02 * sin(t * 0.5 + i * 1.7)
 		c.draw_colored_polygon(PackedVector2Array([Vector2(lx, 0), Vector2(lx + 90, 0), Vector2(lx + 330, 680), Vector2(lx + 170, 680)]), Color(1.0, 0.93, 0.60, a))
-	for tr in trees:
-		var x3: float = tr["x"] - cam * 0.42
-		x3 = fposmod(x3, 90 * 330.0) - 200.0
-		if x3 > W or x3 + tr["w"] + 120.0 < 0.0:
-			continue
-		var top: float = 640.0 - tr["h"]
-		var col2 := Color(0.04, 0.16, 0.13, 0.34).lerp(Color(g.r, g.g, g.b, 0.34), 0.2)
-		c.draw_rect(Rect2(x3, top, tr["w"] * 0.6, tr["h"]), col2)  # thin trunks only; the canopy is the foreground foliage
 	# mist band
 	for i in 5:
 		var my := 470.0 + i * 38.0
@@ -162,36 +139,61 @@ func draw_terrain(c: CanvasItem, sim: LevelSim) -> void:
 
 
 func _stone(c: CanvasItem, x: float, y: float, w: float, h: float, moss: bool) -> void:
-	c.draw_rect(Rect2(x, y, w, h), Color("263c32"))
-	c.draw_rect(Rect2(x, y + h * 0.5, w, h * 0.5), Color("1d3029"))
+	var t := Time.get_ticks_msec() / 1000.0
+	# body: warm grey-green stone, darker toward the bottom, irregular blocks
+	c.draw_rect(Rect2(x, y, w, h), Color("2d4337"))
+	c.draw_rect(Rect2(x, y + h * 0.55, w, h * 0.45), Color("203329"))
 	if h > 30.0:
-		var by := y + 14.0
+		var by := y + 18.0
+		var row := 0
 		while by < y + h:
-			c.draw_rect(Rect2(x, by, w, 1.5), Color(0.02, 0.09, 0.08, 0.35))
-			var bx := x + 22.0 + fmod(by * 3.1, 40.0)
+			c.draw_rect(Rect2(x, by, w, 2.0), Color(0.02, 0.08, 0.07, 0.40))
+			var bx := x + float((row * 37) % 53)
 			while bx < x + w:
-				c.draw_rect(Rect2(bx, by, 1.5, 28.0), Color(0.02, 0.09, 0.08, 0.30))
-				bx += 62.0
-			by += 28.0
+				c.draw_rect(Rect2(bx, by, 2.0, 30.0), Color(0.02, 0.08, 0.07, 0.34))
+				c.draw_rect(Rect2(bx + 4.0, by + 4.0, 10.0, 2.0), Color(0.62, 0.78, 0.62, 0.10))  # soft top highlight on each block
+				bx += 58.0 + float((int(bx) * 13) % 24)
+			by += 30.0
+			row += 1
 	else:
-		var sx := x + 14.0
+		c.draw_rect(Rect2(x, y + h - 4.0, w, 4.0), Color(0.02, 0.08, 0.07, 0.45))
+		var sx := x + 20.0
 		while sx < x + w:
-			c.draw_rect(Rect2(sx, y + 6.0, 1.5, h - 8.0), Color(0.02, 0.09, 0.08, 0.30))
-			sx += 46.0
-	if moss:
-		c.draw_rect(Rect2(x, y, w, minf(10.0, h)), Color("657d45"))
-		c.draw_rect(Rect2(x, y, w, 3.0), Color("86a54f"))
-		var gx := x + 5.0
-		while gx < x + w:
-			c.draw_rect(Rect2(gx, y - 3.0 - fmod(gx / 18.0, 2.0) * 2.0, 8, 5), Color("9ebc55"))
-			gx += 15.0
-		if h <= 30.0:  # hanging vines under ledges
-			var vx := x + 10.0
-			while vx < x + w - 6.0:
-				var len := 16.0 + fmod(vx * 1.7, 26.0)
-				c.draw_rect(Rect2(vx, y + h, 2.5, len), Color("4f7a3a"))
-				c.draw_rect(Rect2(vx - 2.0, y + h + len - 3.0, 7, 5), Color("6c9a44"))
-				vx += 34.0
+			c.draw_rect(Rect2(sx, y + 6.0, 2.0, h - 10.0), Color(0.02, 0.08, 0.07, 0.30))
+			sx += 52.0
+	if not moss:
+		return
+	# continuous grass lip: dark rim, deep moss, wavy lower edge, bright highlight
+	c.draw_rect(Rect2(x, y - 1.0, w, 4.0), Color("1c2f17"))
+	var top := PackedVector2Array()
+	var step := 12.0
+	var px := 0.0
+	top.append(Vector2(x, y))
+	while px <= w:
+		top.append(Vector2(x + px, y + 8.0 + sin((x + px) * 0.07) * 3.0 + 2.0))
+		px += step
+	top.append(Vector2(x + w, y + 8.0))
+	top.append(Vector2(x + w, y))
+	c.draw_colored_polygon(top, Color("52803a"))
+	c.draw_rect(Rect2(x, y, w, 4.0), Color("7fae4b"))
+	c.draw_rect(Rect2(x, y, w, 1.5), Color("b9dc6c"))
+	# swaying blades (soft triangles, wind-driven) and the odd flower
+	var gx := x + 4.0
+	while gx < x + w - 4.0:
+		var seed_v := int(gx * 7.0) % 11
+		var bh := 9.0 + float(seed_v)
+		var sway := sin(t * 1.8 + gx * 0.05) * 3.0
+		c.draw_colored_polygon(PackedVector2Array([Vector2(gx, y + 1.0), Vector2(gx + 6.0, y + 1.0), Vector2(gx + 3.0 + sway, y - bh)]),
+			Color("6fa044") if seed_v % 2 == 0 else Color("86bb52"))
+		if seed_v == 3:
+			c.draw_circle(Vector2(gx + 3.0 + sway, y - bh - 2.0), 3.0, Color("ffe27a"))
+			c.draw_circle(Vector2(gx + 3.0 + sway, y - bh - 2.0), 1.2, Color("ffffff"))
+		elif seed_v == 8:
+			c.draw_circle(Vector2(gx + 3.0 + sway, y - bh - 2.0), 3.0, Color("f2a6cf"))
+		gx += 13.0
+	# a soft shadow under the platform instead of hanging grass
+	if h <= 30.0:
+		c.draw_texture_rect(glow, Rect2(x - 10.0, y + h - 6.0, w + 20.0, 34.0), false, Color(0, 0.05, 0.03, 0.30))
 
 
 func _floor(c: CanvasItem, x: float, y: float, w: float, h: float, t: float) -> void:
@@ -256,41 +258,38 @@ func _vines(c: CanvasItem, x: float, w: float, t: float) -> void:
 
 
 func draw_hazards(c: CanvasItem, sim: LevelSim) -> void:
+	var t := sim.level_time
 	for h in sim.hazards:
 		var x: float = h.x - sim.camera_x
 		if x > W + 40.0 or x + h.w < -40.0:
 			continue
-		var count := maxi(1, int(floor(h.w / 18.0)))
+		var count := maxi(1, int(floor(h.w / 20.0)))
 		var step: float = h.w / count
+		var pulse := 0.5 + 0.5 * sin(t * 2.4 + h.x * 0.01)
+		c.draw_texture_rect(glow, Rect2(x - 20.0, h.y - 24.0, h.w + 40.0, h.h + 50.0), false, Color(0.95, 0.25, 0.45, 0.16 + 0.10 * pulse))
 		for i in count:
 			var bx := x + i * step
-			c.draw_colored_polygon(PackedVector2Array([Vector2(bx, h.y + h.h), Vector2(bx + step / 2.0, h.y), Vector2(bx + step, h.y + h.h)]), Color("4a3a3a"))
-			c.draw_colored_polygon(PackedVector2Array([Vector2(bx + step * 0.35, h.y + h.h * 0.5), Vector2(bx + step / 2.0, h.y), Vector2(bx + step * 0.65, h.y + h.h * 0.5)]), Color("e8dcc0"))
+			var tall := 1.0 + 0.35 * float((i * 5) % 3) / 2.0
+			var tip := Vector2(bx + step * 0.5, h.y + h.h - h.h * tall)
+			c.draw_colored_polygon(PackedVector2Array([Vector2(bx, h.y + h.h), tip, Vector2(bx + step, h.y + h.h)]), Color("3a2a46"))
+			c.draw_colored_polygon(PackedVector2Array([Vector2(bx + step * 0.5, h.y + h.h), tip, Vector2(bx + step, h.y + h.h)]), Color("57416a"))
+			c.draw_colored_polygon(PackedVector2Array([Vector2(bx + step * 0.38, tip.y + h.h * 0.4), tip, Vector2(bx + step * 0.62, tip.y + h.h * 0.4)]), Color(1.0, 0.55 + 0.3 * pulse, 0.75, 0.95))
+		c.draw_rect(Rect2(x, h.y + h.h - 3.0, h.w, 3.0), Color("1c1424"))
 
 
 func draw_props(c: CanvasItem, sim: LevelSim) -> void:
 	var t := sim.level_time
 	for s in sim.springs:
 		var x: float = s.x - sim.camera_x
-		if x > W + 40.0 or x + s.w < -40.0:
+		if x > W + 80.0 or x + s.w < -80.0:
 			continue
-		var sq: float = s.squash / 0.25
-		var hgt := 18.0 - 8.0 * sq
-		c.draw_rect(Rect2(x + s.w * 0.5 - 3.0, s.y + 18.0 - hgt, 6.0, hgt), Color("4f7a3a"))
-		c.draw_circle(Vector2(x + s.w * 0.5, s.y + 18.0 - hgt - 4.0 + sq * 4.0), 15.0, Color("e8a1c4"))
-		c.draw_circle(Vector2(x + s.w * 0.5, s.y + 18.0 - hgt - 4.0 + sq * 4.0), 7.0, Color("ffe27a"))
-		c.draw_texture_rect(glow, Rect2(x + s.w * 0.5 - 30.0, s.y - 26.0, 60.0, 60.0), false, Color(1.0, 0.7, 0.85, 0.35))
+		_marshmallow(c, x + s.w * 0.5, s.y + 18.0, s.squash / 0.25, t)
 	for i in sim.checkpoints.size():
 		var cp: Dictionary = sim.checkpoints[i]
-		var x2: float = float(cp["x"]) - sim.camera_x - 20.0
+		var x2: float = float(cp["x"]) - sim.camera_x
 		if x2 > W + 60.0 or x2 < -80.0:
 			continue
-		var y: float = 620.0
-		c.draw_rect(Rect2(x2, y - 90.0, 7, 90), Color("4b3327"))
-		var lit: bool = cp["lit"]
-		c.draw_colored_polygon(PackedVector2Array([Vector2(x2 + 7, y - 88), Vector2(x2 + 50, y - 72), Vector2(x2 + 7, y - 57)]), Color("ffd15c") if lit else Color("c8d6b3"))
-		if lit:
-			c.draw_texture_rect(glow, Rect2(x2 - 30.0, y - 130.0, 100.0, 100.0), false, Color(1.0, 0.82, 0.36, 0.55 + 0.1 * sin(t * 4.0)))
+		_lantern(c, x2, 620.0, bool(cp["lit"]), t, i)
 	for sd in sim.seeds:
 		if sd.taken:
 			continue
@@ -308,6 +307,62 @@ func draw_props(c: CanvasItem, sim: LevelSim) -> void:
 
 
 ## The three new enemies, drawn from primitives (the approved sprites are only for the originals).
+## A big dreamy marshmallow pad: squashes when bounced on, wobbles back, with a sleepy face.
+func _marshmallow(c: CanvasItem, cx: float, base_y: float, sq: float, t: float) -> void:
+	var wob := sin(t * 2.0) * 0.02
+	var sy := 1.0 - 0.46 * sq + (0.14 * sin(sq * 9.0) * sq if sq > 0.0 else wob)
+	var sx := 1.0 + 0.30 * sq
+	var rw := 58.0 * sx
+	var rh := 40.0 * sy
+	var pts := PackedVector2Array()
+	for k in 25:
+		var a := PI + PI * float(k) / 24.0
+		pts.append(Vector2(cx + cos(a) * rw, base_y + sin(a) * rh * 1.15))
+	pts.append(Vector2(cx + rw, base_y))
+	pts.append(Vector2(cx - rw, base_y))
+	c.draw_texture_rect(glow, Rect2(cx - 90.0, base_y - 70.0, 180.0, 100.0), false, Color(1.0, 0.75, 0.9, 0.32))
+	c.draw_colored_polygon(pts, Color("ffd9ec"))
+	var hl := PackedVector2Array()
+	for k in 13:
+		var a2 := PI + PI * float(k) / 12.0
+		hl.append(Vector2(cx - 10.0 + cos(a2) * rw * 0.6, base_y - 4.0 + sin(a2) * rh * 0.8))
+	c.draw_colored_polygon(hl, Color("fff0f7"))
+	c.draw_rect(Rect2(cx - rw, base_y - 3.0, rw * 2.0, 3.0), Color("e9a8c8"))
+	var ey := base_y - rh * 0.55
+	c.draw_arc(Vector2(cx - 15.0, ey), 5.0, 0.2, PI - 0.2, 8, Color("8a5a74"), 2.0)
+	c.draw_arc(Vector2(cx + 15.0, ey), 5.0, 0.2, PI - 0.2, 8, Color("8a5a74"), 2.0)
+	c.draw_circle(Vector2(cx - 26.0, ey + 8.0), 5.0, Color(1.0, 0.6, 0.7, 0.55))
+	c.draw_circle(Vector2(cx + 26.0, ey + 8.0), 5.0, Color(1.0, 0.6, 0.7, 0.55))
+	if sq > 0.0:
+		for k in 5:
+			var ang := -PI * (0.15 + 0.17 * k)
+			var r := 30.0 + (1.0 - sq) * 60.0
+			c.draw_circle(Vector2(cx + cos(ang) * r * 1.4, base_y - 20.0 + sin(ang) * r), 3.0 * sq + 1.0, Color(1, 0.95, 0.7, sq))
+
+
+## Checkpoint: a stone post with a hanging lantern; the flame wakes with a burst when it is lit.
+func _lantern(c: CanvasItem, x: float, y: float, lit: bool, t: float, idx: int) -> void:
+	c.draw_rect(Rect2(x - 5.0, y - 92.0, 10.0, 92.0), Color("3a4a3c"))
+	c.draw_rect(Rect2(x - 12.0, y - 8.0, 24.0, 8.0), Color("2b3a2e"))
+	c.draw_line(Vector2(x, y - 92.0), Vector2(x + 26.0, y - 92.0), Color("3a4a3c"), 5.0)
+	c.draw_line(Vector2(x + 26.0, y - 92.0), Vector2(x + 26.0, y - 76.0), Color("c9b27a"), 2.0)
+	var lx := x + 26.0
+	var ly := y - 56.0
+	var sway := sin(t * 1.4 + idx) * 2.0
+	c.draw_rect(Rect2(lx - 10.0 + sway, ly - 18.0, 20.0, 34.0), Color("5a452c"))
+	if lit:
+		var f := 0.75 + 0.25 * sin(t * 9.0 + idx)
+		c.draw_texture_rect(glow, Rect2(lx - 90.0, ly - 90.0, 180.0, 180.0), false, Color(1.0, 0.78, 0.35, 0.55 * f))
+		c.draw_rect(Rect2(lx - 7.0 + sway, ly - 14.0, 14.0, 26.0), Color("ffe08a"))
+		c.draw_colored_polygon(PackedVector2Array([Vector2(lx - 6.0 + sway, ly + 4.0), Vector2(lx + sway, ly - 22.0 * f), Vector2(lx + 6.0 + sway, ly + 4.0)]), Color("fff6c8"))
+		for k in 3:
+			var ph := fposmod(t * 0.6 + k * 0.33, 1.0)
+			c.draw_circle(Vector2(lx + sin(ph * 6.0 + k) * 10.0, ly - 20.0 - ph * 50.0), 2.0, Color(1.0, 0.9, 0.5, 1.0 - ph))
+	else:
+		c.draw_rect(Rect2(lx - 7.0 + sway, ly - 14.0, 14.0, 26.0), Color("7a8a76"))
+		c.draw_circle(Vector2(lx + sway, ly), 3.0, Color("3b4a3a"))
+
+
 func draw_extras(c: CanvasItem, sim: LevelSim) -> void:
 	var t := sim.level_time
 	for ee in sim.extras:
