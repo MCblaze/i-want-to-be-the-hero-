@@ -206,6 +206,8 @@ func _test_touch(manifest: Dictionary) -> void:
 	t.force_visible = true
 	var starts := [0]
 	var pauses := [0]
+	var viewers := [0]
+	t.viewer_requested.connect(func() -> void: viewers[0] += 1)
 	t.start_requested.connect(func() -> void: starts[0] += 1)
 	t.pause_requested.connect(func() -> void: pauses[0] += 1)
 	# hit areas
@@ -219,6 +221,10 @@ func _test_touch(manifest: Dictionary) -> void:
 	_check(starts[0] == 1, "touch: tapping the title button requests start")
 	t._input(_touch_event(0, Vector2(1206, 650), true))
 	_check(not Input.is_action_pressed("jump"), "touch: gameplay buttons do nothing on the title screen")
+	t._input(_touch_event(0, Vector2(640, 600), true))
+	_check(viewers[0] == 1, "touch: the title screen's Animation viewer button requests the viewer")
+	t._input(_touch_event(0, Vector2(640, 540), true))
+	_check(viewers[0] == 1, "touch: tapping near, but not on, the viewer button does nothing")
 	sim.start_game()
 	# multi-touch: hold right, then jump; release jump only
 	t._input(_touch_event(1, Vector2(166, 660), true))

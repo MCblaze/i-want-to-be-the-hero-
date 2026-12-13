@@ -31,4 +31,4 @@ Useful findings it surfaced: no add-on README here states stable 4.8 support exc
 - Not adopted as a standing rule. Next trial, if wanted: a task with a verifiable answer but some reading (for example extracting an API from a README into a GDScript stub, then running it under Godot 4.8).
 
 ## Open question this trial exposed
-Which test framework for the port: GUT (no 4.8 statement, licence not stated in the repo: UNVERIFIED) or gdUnit4 (MIT, 4.8 only as dev build on master)? Can be answered by a short run on the pinned Godot 4.8 once the project exists. The headless `godot` CLI with a plain GDScript check script is the fallback.
+Which test framework for the port: GUT (no 4.8 statement, licence not stated in the repo: UNVERIFIED) or gdUnit4 (MIT, 4.8 only as dev build on master)? Decision 2026-12-13: keep the plain headless GDScript runner (168+ checks, passes locally and in CI on 4.8). Neither framework is adopted; adopting one needs the Creative Director's approval and a 4.8 run.

@@ -7,6 +7,7 @@ extends Node2D
 
 signal start_requested
 signal pause_requested
+signal viewer_requested
 
 const W := 1280.0
 const H := 720.0
@@ -23,6 +24,7 @@ const BUTTONS := {
 }
 const PAUSE_RECT := Rect2(1224, 12, 44, 40)
 const START_RECT := Rect2(480, 440, 320, 56)  # the title / result panel button drawn by main.gd
+const VIEWER_RECT := Rect2(540, 580, 200, 40)  # touch-only way into the animation viewer (title screen)
 
 var sim: GameSim
 var force_visible := false  # set by `-- --touch` so the layout can be checked on a desktop
@@ -78,6 +80,8 @@ func _press(pointer: int, raw_pos: Vector2) -> void:
 	if sim.state != "playing":
 		if START_RECT.grow(8.0).has_point(p) and (sim.state == "title" or sim.result_ready):
 			start_requested.emit()
+		elif sim.state == "title" and is_active() and VIEWER_RECT.grow(8.0).has_point(p):
+			viewer_requested.emit()
 		return
 	if not is_active():
 		return
@@ -103,6 +107,11 @@ func _draw() -> void:
 		return
 	if sim.state == "playing":
 		_draw_controls()
+	elif sim.state == "title":
+		draw_rect(VIEWER_RECT, Color(8 / 255.0, 38 / 255.0, 36 / 255.0, 0.7))
+		draw_rect(VIEWER_RECT, Color(1, 1, 1, 0.5), false, 2.0)
+		draw_string(ThemeDB.fallback_font, VIEWER_RECT.position + Vector2(0, 27), "Animation viewer", HORIZONTAL_ALIGNMENT_CENTER,
+			VIEWER_RECT.size.x, 20, Color("fff0c2"))
 	var win := get_window().size
 	if win.y > win.x and win.x <= 900:
 		draw_rect(Rect2(0, 0, W, H), Color("0b2825"))
