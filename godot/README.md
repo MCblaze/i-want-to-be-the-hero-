@@ -10,6 +10,9 @@ Pinned engine: Godot 4.8-stable (see `../docs/godot-migration/GODOT-PIN.md`). No
 `Godot_v4.8-stable_win64_console.exe --headless --path godot --script res://tests/run_tests.gd` (exit code 0 = pass).
 The parity tests replay 5 scripted/fuzzed scenarios and compare player, enemy and boss state, animation frames and sound events with traces recorded from the web build's real `web/game.js`. Regenerate the traces with `node tools/gen-parity-trace.cjs`.
 
+## CI
+`.github/workflows/godot-tests.yml` runs on pull requests that touch `godot/`, `web/game.js`, `web/animations.js` or the trace generator (and on manual dispatch). Job `godot-tests` downloads Godot 4.8-stable for Linux, checks its SHA-256, imports the project and runs the suite (fails unless the log says `0 failures`). Job `web-golden-traces` runs the web animation tests, regenerates the golden traces from the real web build and fails if they differ from the committed ones. First run on PR 1: both passed.
+
 ## Layout
 - `scripts/game_sim.gd`: deterministic 60 Hz game logic (port of `web/game.js`). No drawing or audio.
 - `scripts/hero_anim.gd`: animation clip player (port of `web/animations.js`).
