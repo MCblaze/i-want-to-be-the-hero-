@@ -17,6 +17,14 @@ Method: GitHub metadata (stars, last push, archived, licence) plus README and li
 
 Recommendation: start with Pixelorama (free, MIT) for the art pipeline test. Buy Aseprite only if Pixelorama fails the Logan-idle test, and only with explicit approval.
 
+### Pixelorama test result (2026-12-13)
+- Downloaded v1.2.4 Windows 64-bit zip; SHA-256 matched the GitHub release digest (8ce63c26...da85). Ran from a scratch folder, not installed. The build runs on Godot 4.7.1 (separate from the project's pin).
+- Input: the 4 idle frames (top row, 256x256 cells) of `unity/Assets/Resources/Art/Animations/logan-animations.png` (1024x1536, 24 cells).
+- Result: CLI opened each frame, reported size 256x256 and framecount 1. A 3x CLI export (without `--quit`, absolute `-o` path) gave a 768x768 PNG; alpha identical everywhere, transparency kept; 4,554 of 247,302 visible pixels (1.8%) differ in colour from a plain 3x enlargement (edge pixels, rounding; magnitude not measured).
+- Source observation: Logan has 255 distinct alpha values (soft anti-aliased edges), so it is not hand-pixeled art. The parity port should use the sprites as they are.
+- NOT tested (needs a human in the editor): timeline, onion skinning, tags, sprite-sheet import, multi-frame export (CLI cannot build a multi-frame project from PNGs).
+- Verdict: no failure found, so no evidence for buying Aseprite. Editor test still open.
+
 ## Godot add-ons
 | Add-on | Licence | Godot support | Role | Recommendation |
 |---|---|---|---|---|
