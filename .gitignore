@@ -14,3 +14,7 @@ unity/Logs/
 unity/UserSettings/
 unity/Build/
 unity/Builds/
+
+# Godot
+godot/.godot/
+*.tmp

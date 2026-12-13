@@ -1,0 +1,60 @@
+name: godot-tests
+
+on:
+  pull_request:
+    paths: ['godot/**', 'web/game.js', 'web/animations.js', 'tools/gen-parity-trace.cjs', '.github/workflows/godot-tests.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  GODOT_VERSION: 4.8-stable
+  # Pinned in docs/godot-migration/GODOT-PIN.md; digest from the GitHub release asset.
+  GODOT_ZIP: Godot_v4.8-stable_linux.x86_64.zip
+  GODOT_SHA256: df6cc1aa1dab73ae61bfe9607a4cbcd8e9d8312f1c2792bc7234c2c3bb3b8893
+
+jobs:
+  godot-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download Godot (hash-checked)
+        run: |
+          mkdir -p "$RUNNER_TEMP/godot"
+          curl -fsSL -o "$RUNNER_TEMP/godot/$GODOT_ZIP" \
+            "https://github.com/godotengine/godot/releases/download/$GODOT_VERSION/$GODOT_ZIP"
+          echo "$GODOT_SHA256  $RUNNER_TEMP/godot/$GODOT_ZIP" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/godot/$GODOT_ZIP" -d "$RUNNER_TEMP/godot"
+          echo "GODOT_BIN=$RUNNER_TEMP/godot/Godot_v4.8-stable_linux.x86_64" >> "$GITHUB_ENV"
+
+      - name: Engine version
+        run: |
+          "$GODOT_BIN" --version | tee version.txt
+          grep -q '^4\.8\.stable' version.txt
+
+      - name: Import project
+        run: "$GODOT_BIN --headless --path godot --import"
+
+      - name: Run parity and unit tests
+        run: |
+          "$GODOT_BIN" --headless --path godot --script res://tests/run_tests.gd | tee test.log
+          grep -q 'RESULT: .* 0 failures' test.log
+
+  web-golden-traces:
+    # Guards the golden traces: regenerate from the real web build and fail if they differ.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Web animation tests
+        run: node --test tests/animations.test.cjs
+      - name: Regenerate golden traces and compare
+        run: |
+          node tools/gen-parity-trace.cjs
+          git diff --exit-code -- godot/tests/golden
