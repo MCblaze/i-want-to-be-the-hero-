@@ -28,5 +28,5 @@ Goal: a clean Godot 4 project at feature parity, ready for the gameplay revamp. 
 
 ## Links (filled in as created)
 - Notion: https://app.notion.com/p/435a2b7d211481fb9294e72eaf03e9fa (private draft)
-- Figma: PENDING (needs the Creative Director to sign in to the Figma connector)
+- Figma: https://www.figma.com/design/f3MS0thjf75GeMqRMKZ0Cu (26 images: 3 characters, 4 enemies/boss, 12 environment, 7 UI/props; Concept Art page empty pending decision; every frame labelled rights UNKNOWN)
 - Google Drive: https://drive.google.com/drive/folders/1BT7VhxhwnrLwtz9gfx-m_3lCUydB1KI4 (subfolders: art-source, audio, reference, exports, migration-notes; all empty so far)
