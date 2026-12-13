@@ -62,7 +62,7 @@ func _register_actions() -> void:
 	var keys := {
 		"move_left": [KEY_LEFT, KEY_A], "move_right": [KEY_RIGHT, KEY_D], "jump": [KEY_UP, KEY_W, KEY_SPACE],
 		"attack": [KEY_J, KEY_X], "dash": [KEY_SHIFT, KEY_K], "start": [KEY_ENTER, KEY_SPACE],
-		"pause": [KEY_ESCAPE], "restart": [KEY_R]}
+		"pause": [KEY_ESCAPE], "restart": [KEY_R], "viewer": [KEY_V]}
 	for action in keys:
 		if not InputMap.has_action(action):
 			InputMap.add_action(action)
@@ -147,6 +147,9 @@ func _notification(what: int) -> void:
 
 func _physics_process(_delta: float) -> void:
 	if _shot_path != "":
+		return
+	if sim.state == "title" and Input.is_action_just_pressed("viewer"):
+		get_tree().change_scene_to_file("res://scenes/viewer.tscn")
 		return
 	if sim.state != "playing" and Input.is_action_just_pressed("start"):
 		sim.start_game()
@@ -387,7 +390,7 @@ func _panel(title_kicker: String, title: String, body: String, button: String, e
 
 func _draw_title() -> void:
 	_panel("Logan's First Quest", "I Want to Be the Hero", STORY.replace(". Find", ".\nFind"),
-		"Begin the quest (Enter)", "Move: A/D or arrows · Jump: Space · Attack: J/X · Dash: Shift/K")
+		"Begin the quest (Enter)", "Move: A/D or arrows · Jump: Space · Attack: J/X · Dash: Shift/K · Animation viewer: V")
 
 
 func _draw_result() -> void:

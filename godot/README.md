@@ -10,6 +10,9 @@ Pinned engine: Godot 4.8-stable (see `../docs/godot-migration/GODOT-PIN.md`). No
 `Godot_v4.8-stable_win64_console.exe --headless --path godot --script res://tests/run_tests.gd` (exit code 0 = pass).
 The parity tests replay 5 scripted/fuzzed scenarios and compare player, enemy and boss state, animation frames and sound events with traces recorded from the web build's real `web/game.js`. Regenerate the traces with `node tools/gen-parity-trace.cjs`.
 
+## Animation viewer
+`scenes/viewer.tscn` + `scripts/anim_viewer.gd` port `web/animation-preview.*`: every clip of Logan, Thornling or the Mossback Guardian plays in its own card (loop/action badge, note), with Pause/Play, Flip and ¼×/½×/1×/2× speed. A finished action clip holds its last pose for 0.55 s, then restarts, as on the web page. Open it from the title screen with V (Esc or the Back button returns), or run it directly: `Godot_v4.8-stable_win64.exe --path godot res://scenes/viewer.tscn`. Not reachable by touch alone yet (no on-screen button for it). Screenshot hook: `-- --character=<id> --screenshot=<path>`.
+
 ## Touch controls
 `scripts/touch_controls.gd` ports the web build's on-screen buttons (left, right, dash, hit, jump) and the pause button, laid out in the 1280x720 viewport like the web CSS. They press the same InputMap actions as the keyboard, support several fingers at once, and release when play ends. They show when the device reports a touchscreen or after the first touch; `-- --touch` forces them on a desktop. The title/result panel button can be tapped or clicked. Portrait windows show the web build's "turn your tablet sideways" notice. The project turns off touch/mouse emulation so one tap is never counted twice.
 
@@ -29,7 +32,7 @@ Needs the 4.8-stable export templates (Web only is enough; see `docs/godot-migra
 
 ## Not ported yet / not verified
 - Touch controls are ported (see below) but have only been exercised by automated tests and desktop screenshots, not on a real touch device.
-- Web fallback sprites (used only when a sheet fails to load) and the animation viewer page.
+- Web fallback sprites (used only when a sheet fails to load).
 - Font is Godot's default, not Trebuchet MS/Impact, so text metrics differ slightly from the web.
 - Sound is synthesized to match the web tone parameters (verified by parameter, not by ear). Listening acceptance is pending.
 - Camera follow and screen shake are ported but not covered by parity traces (only gameplay state is).
