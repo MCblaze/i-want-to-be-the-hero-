@@ -17,6 +17,7 @@ func _init() -> void:
 	_test_sfx()
 	_test_sim_basics(manifest)
 	_test_touch(manifest)
+	_test_viewer()
 	var dir := DirAccess.open(GOLDEN_DIR)
 	var names: Array = []
 	for f in dir.get_files():
@@ -264,3 +265,47 @@ func _test_touch(manifest: Dictionary) -> void:
 		t._input(m2)
 		_check(not Input.is_action_pressed("jump"), "touch: controls inactive on a non-touch desktop")
 	t.free()
+
+
+func _test_viewer() -> void:
+	var v: AnimViewer = load("res://scenes/viewer.tscn").instantiate()
+	v._ready()  # tests start inside _init, before the tree would run _ready; call it directly
+	for id in AnimViewer.CHARACTERS:
+		v.select_character(id)
+		var def: Dictionary = v.defs[id]
+		_check(v.cards.size() == def["clips"].size() and v.cards.size() > 0, "viewer: %s shows one card per clip (%d)" % [id, v.cards.size()])
+		var named := true
+		for clip in def["clips"]:
+			named = named and AnimViewer.NAMES.has(clip["name"])
+		_check(named, "viewer: every %s clip has a display name" % id)
+		_check(v.summary.text == "%d frames · %d clips" % [int(def["columns"]) * int(def["rows"]), def["clips"].size()], "viewer: %s summary text" % id)
+	v.select_character("logan")
+	var idle: HeroAnim = v.cards[0]["anim"]
+	_check(idle.clip_name == "idle" and idle.time == 0.0, "viewer: cards start at the first frame of their clip")
+	v.step(1.0)
+	_check(absf(idle.time - 0.05) < 1e-9, "viewer: one big frame step is capped at 0.05 s")
+	v.speed = 2.0
+	idle.seek(0.0)
+	v.step(0.02)
+	_check(absf(idle.time - 0.04) < 1e-9, "viewer: 2x speed doubles the step")
+	v.speed = 1.0
+	v.set_paused(true)
+	var before := idle.time
+	v.step(0.05)
+	_check(idle.time == before and v.pause_btn.text == "Play", "viewer: pause freezes animation and relabels the button")
+	v.set_paused(false)
+	_check(v.pause_btn.text == "Pause", "viewer: resume relabels the button")
+	var attack_card: Dictionary = {}
+	for c in v.cards:
+		if c["anim"].clip_name == "attack":
+			attack_card = c
+	var atk: HeroAnim = attack_card["anim"]
+	_check(not atk.clip["loop"], "viewer: attack is an action clip")
+	atk.seek(atk.duration())
+	for i in 5:
+		v.step(0.05)
+	_check(atk.time == atk.duration(), "viewer: finished action clip holds its last pose for a moment")
+	for i in 8:
+		v.step(0.05)
+	_check(atk.time < atk.duration(), "viewer: finished action clip restarts after the rest")
+	v.free()
