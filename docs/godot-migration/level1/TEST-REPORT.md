@@ -13,7 +13,7 @@ Status: DRAFT. Only what was run is listed. Missing evidence is not a pass.
 |---|---|---|---|---|---|---|
 | 1 | 37 rooms, before spring fix | WON | 201 s | 9 | 7/11 | |
 | 2 | after spring fix | WON | 294 s | 32 | 6/11 | 29 of 32 deaths in rooms 19-20 and 30 (hard moving-platform pits) |
-| 3 | rooms 20 and 30 softened (recovery floor, gentler lift) | PENDING at the time of writing | | | | CI runs the bot and requires WON |
+| 3 | rooms 20 and 30 softened (recovery floor, gentler lift) | WON | 198 s | 5 | 6/11 | deaths spread out (rooms 13, 22, 30 x2, 35); no room above 2 |
 
 The bot does not explore, hesitate or read the screen. A person will take longer, but whether play time reaches the 15 minute target is UNVERIFIED.
 
