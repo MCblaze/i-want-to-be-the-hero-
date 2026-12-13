@@ -49,6 +49,7 @@ func _ready() -> void:
 	touch.sim = sim
 	touch.start_requested.connect(_on_start_requested)
 	touch.pause_requested.connect(func() -> void: sim.toggle_pause())
+	touch.viewer_requested.connect(func() -> void: get_tree().change_scene_to_file("res://scenes/viewer.tscn"))
 	add_child(touch)
 	_handle_cli()
 

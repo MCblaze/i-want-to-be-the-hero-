@@ -34,6 +34,6 @@ Mechanics ported from the web build into `godot/` and checked by `godot/tests/ru
 | Rendering, HUD, title and result screens | Ported, visually checked by screenshot | not pixel-diffed against the web build |
 | Gamepad | Mapped (A/X/B, d-pad, stick) | not tested with hardware |
 | Touch controls and on-screen pause button | Ported | 16 automated checks (mutation-checked) and a screenshot; not tried on a real touch device |
-| Web export | Builds and loads in desktop Chrome | not tested on mobile, with browser audio or browser keyboard play; not hosted |
-| Animation viewer | Ported (V on the title screen) | 17 automated checks (mutation-checked: rest time, frame cap, pause) and screenshots of Logan and the boss; layout is Godot UI, not the web page's CSS; no touch-only way to open it |
+| Web export | Builds and runs in desktop Chrome (click-to-start, keyboard movement, viewer) | not tested on mobile or with browser audio; not hosted |
+| Animation viewer | Ported (V on the title screen) | 17 automated checks (mutation-checked: rest time, frame cap, pause) and screenshots of Logan and the boss; layout is Godot UI, not the web page's CSS; touch devices get a title-screen button (tested by 2 checks) |
 | Unity-only content (parallax, moving platforms, 12-room route, 13 WAVs, wand) | NOT ported | revamp/content decision |
