@@ -33,5 +33,7 @@ Mechanics ported from the web build into `godot/` and checked by `godot/tests/ru
 | Sound | Ported by tone parameters (exact event list) | listening acceptance pending |
 | Rendering, HUD, title and result screens | Ported, visually checked by screenshot | not pixel-diffed against the web build |
 | Gamepad | Mapped (A/X/B, d-pad, stick) | not tested with hardware |
-| Touch controls, animation viewer | NOT ported | listed in godot/README.md |
+| Touch controls and on-screen pause button | Ported | 16 automated checks (mutation-checked) and a screenshot; not tried on a real touch device |
+| Web export | Builds and loads in desktop Chrome | not tested on mobile, with browser audio or browser keyboard play; not hosted |
+| Animation viewer | NOT ported | listed in godot/README.md |
 | Unity-only content (parallax, moving platforms, 12-room route, 13 WAVs, wand) | NOT ported | revamp/content decision |

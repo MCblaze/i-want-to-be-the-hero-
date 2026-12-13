@@ -13,5 +13,5 @@ Approved by the Creative Director 2026-12-13: pin Godot 4.8-stable. Fallback if 
 
 Notes
 - 4.8 was 3 days old when pinned; its stability is UNVERIFIED. Add-ons must declare 4.8 support before adoption (see TOOL-REVIEW.md).
-- The pin is for the Windows 64-bit editor. A web export needs export templates for 4.8-stable; not downloaded yet.
+- The pin is for the Windows 64-bit editor. Export templates: `Godot_v4.8-stable_export_templates.tpz` (1,351,038,273 bytes), SHA-256 `b8469c093e25fab3b78c8e3e12474cd962550116ba363eac7bb83adc9c730c78` (matches the GitHub release digest; verified). Only the 4 Web zips and `version.txt` were extracted into `%APPDATA%/Godot/export_templates/4.8.stable/`. The download folder is `C:/Users/marvi/Tools/godot-4.8-templates-download/` (outside the repo).
 - `project.godot` must set `config/features` to `4.8` when the project is created.

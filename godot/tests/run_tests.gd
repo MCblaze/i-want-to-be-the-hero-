@@ -16,6 +16,7 @@ func _init() -> void:
 	_test_anim_timing(manifest)
 	_test_sfx()
 	_test_sim_basics(manifest)
+	_test_touch(manifest)
 	var dir := DirAccess.open(GOLDEN_DIR)
 	var names: Array = []
 	for f in dir.get_files():
@@ -184,3 +185,82 @@ func _test_sim_basics(manifest: Dictionary) -> void:
 	_check(sim.state == "won" and sim.result_ready, "victory delay ends and result becomes ready")
 	sim.start_game()
 	_check(sim.state == "playing" and not sim.result_ready and sim.boss.alive and sim.player.health == 5, "restart resets the run")
+
+
+func _touch_event(index: int, pos: Vector2, pressed: bool) -> InputEventScreenTouch:
+	var e := InputEventScreenTouch.new()
+	e.index = index
+	e.position = pos
+	e.pressed = pressed
+	return e
+
+
+func _test_touch(manifest: Dictionary) -> void:
+	for a in ["move_left", "move_right", "jump", "attack", "dash"]:
+		if not InputMap.has_action(a):
+			InputMap.add_action(a)
+	var sim := GameSim.new(manifest)
+	var t := TouchControls.new()
+	t.sim = sim
+	t.force_visible = true
+	var starts := [0]
+	var pauses := [0]
+	t.start_requested.connect(func() -> void: starts[0] += 1)
+	t.pause_requested.connect(func() -> void: pauses[0] += 1)
+	# hit areas
+	_check(t.hit_control(Vector2(64, 660)) == "left" and t.hit_control(Vector2(166, 660)) == "right", "touch: left/right hit areas")
+	_check(t.hit_control(Vector2(1206, 650)) == "jump" and t.hit_control(Vector2(1094, 660)) == "attack" and t.hit_control(Vector2(992, 660)) == "dash", "touch: jump/attack/dash hit areas")
+	_check(t.hit_control(Vector2(640, 300)) == "", "touch: the play area is not a button")
+	# title: only the panel button starts the game
+	t._input(_touch_event(0, Vector2(640, 300), true))
+	_check(starts[0] == 0, "touch: tapping outside the title button does not start")
+	t._input(_touch_event(0, Vector2(640, 468), true))
+	_check(starts[0] == 1, "touch: tapping the title button requests start")
+	t._input(_touch_event(0, Vector2(1206, 650), true))
+	_check(not Input.is_action_pressed("jump"), "touch: gameplay buttons do nothing on the title screen")
+	sim.start_game()
+	# multi-touch: hold right, then jump; release jump only
+	t._input(_touch_event(1, Vector2(166, 660), true))
+	t._input(_touch_event(2, Vector2(1206, 650), true))
+	_check(Input.is_action_pressed("move_right") and Input.is_action_pressed("jump"), "touch: two fingers hold two actions")
+	t._input(_touch_event(2, Vector2(1206, 650), false))
+	_check(Input.is_action_pressed("move_right") and not Input.is_action_pressed("jump"), "touch: releasing one finger keeps the other action")
+	t._input(_touch_event(1, Vector2(0, 0), false))
+	_check(not Input.is_action_pressed("move_right"), "touch: a button is released by its own finger wherever it lifts")
+	# mouse works too
+	var m := InputEventMouseButton.new()
+	m.button_index = MOUSE_BUTTON_LEFT
+	m.position = Vector2(992, 660)
+	m.pressed = true
+	t._input(m)
+	_check(Input.is_action_pressed("dash"), "touch: mouse click presses a button")
+	m = m.duplicate()
+	m.pressed = false
+	t._input(m)
+	_check(not Input.is_action_pressed("dash"), "touch: mouse release lets go")
+	# pause button, and no gameplay buttons while paused
+	t._input(_touch_event(3, Vector2(1246, 32), true))
+	_check(pauses[0] == 1, "touch: pause button requests pause")
+	sim.paused = true
+	t._input(_touch_event(4, Vector2(1206, 650), true))
+	_check(not Input.is_action_pressed("jump"), "touch: no gameplay input while paused")
+	sim.paused = false
+	# leaving play releases everything
+	t._input(_touch_event(5, Vector2(64, 660), true))
+	_check(Input.is_action_pressed("move_left"), "touch: left held")
+	sim.state = "title"
+	t._process(0.0)
+	_check(not Input.is_action_pressed("move_left") and t.held.is_empty(), "touch: all buttons released when play ends")
+	# hidden on a desktop without touch: no input
+	sim.start_game()
+	t.force_visible = false
+	t.touch_seen = false
+	if not DisplayServer.is_touchscreen_available():
+		t._input(m.duplicate())
+		var m2 := InputEventMouseButton.new()
+		m2.button_index = MOUSE_BUTTON_LEFT
+		m2.position = Vector2(1206, 650)
+		m2.pressed = true
+		t._input(m2)
+		_check(not Input.is_action_pressed("jump"), "touch: controls inactive on a non-touch desktop")
+	t.free()
