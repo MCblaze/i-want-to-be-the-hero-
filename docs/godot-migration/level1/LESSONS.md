@@ -15,3 +15,12 @@
 
 ## For Level 2
 Start from `LEVEL-TEMPLATE.md`. Candidates: double-jump or dash upgrade gating, secret rooms with a map, a mid-level mini-boss, more varied pacing (calm rooms between fights), and real art from `ART-BRIEFS.md`.
+
+## Polish pass lessons (2026-12-13)
+- Flat translucent silhouettes in the background read as "shadow columns and doors". Depth should come from the painted background itself drawn twice at two speeds, never from invented shapes.
+- Grass drawn as separate triangles at a fixed step reads as a dotted line. Draw one continuous wavy strip (dark rim, moss body, bright edge) first, then add blades on top.
+- Checkpoint flags and spring flowers meant nothing to the player. Use objects with an obvious purpose: a lantern that lights, a big soft marshmallow that squashes.
+- Animation clips authored for fast sprites look frantic at 285 px/s: slow the clip, not the movement. Keep the sim untouched and change only the animation clock.
+- Editing GDScript with a script that opens files without `encoding="utf-8"` on Windows can write a stray non-UTF-8 byte; the game then fails to compile while the headless tests (which do not load the renderer) still pass. Always take a screenshot after a renderer edit.
+- Layered sound lives in `Sfx.synth_rich`, outside the sim, so the sound-event parity checks are untouched.
+- A pit with a recovery floor needs head room at one end: solid platforms overhead can make it an inescapable trap. The bot found it only after the polish pass changed its path; the generator now checks it.

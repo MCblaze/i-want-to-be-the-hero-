@@ -100,7 +100,7 @@ func _load(lvl: Dictionary) -> void:
 		p.w = float(d["w"])
 		p.h = float(d.get("h", 28))
 		p.kind = d.get("k", "ledge")
-		p.oneway = p.kind == "oneway"
+		p.oneway = p.kind == "oneway" or p.kind == "crumble"  # crumbles can be jumped up through, so a pit under them is never a trap
 		p.ax = d.get("ax", "x")
 		p.range_px = float(d.get("range", 0))
 		p.period = float(d.get("period", 4.0))
@@ -239,6 +239,20 @@ func _dust(x: float, y: float, n: int, spread: float) -> void:
 			"life": 0.34, "max": 0.45, "color": "#d6c797", "size": 3.0})
 
 
+## Expanding ring, drawn by the renderer at (x0, y0); "size" is its final radius.
+func _ring(x: float, y: float, color: String, radius: float, life: float = 0.42) -> void:
+	particles.append({"x": x, "y": y, "vx": 0.0, "vy": 0.0, "x0": x, "y0": y, "kind": "ring",
+		"life": life, "max": life, "color": color, "size": radius})
+
+
+## Glowing motes that spiral outward and rise: pickups, checkpoints, defeat.
+func _spiral(x: float, y: float, color: String, n: int, speed: float = 120.0) -> void:
+	for i in n:
+		var a := TAU * float(i) / float(n)
+		particles.append({"x": x, "y": y, "vx": cos(a) * speed, "vy": sin(a) * speed - 90.0, "kind": "glow",
+			"life": 0.7, "max": 0.7, "color": color, "size": 7.0})
+
+
 func zone_at(x: float) -> Dictionary:
 	for z in zones:
 		if x >= float(z["x0"]) and x < float(z["x1"]):
@@ -314,8 +328,13 @@ func update(dt: float, inp: Dictionary) -> void:
 	if player.grounded and absf(player.vx) > 150.0 and step_dust <= 0.0:
 		step_dust = 0.16
 		_dust(player.x + player.w / 2.0 - player.dir * 10.0, player.y + player.h - 2.0, 2, 14.0)
+		_sound(95.0 + float(int(player.x) % 3) * 12.0, 0.05, "triangle", 0.018, 60.0)  # soft footstep
 	if player.grounded and not was_grounded:
 		_dust(player.x + player.w / 2.0, player.y + player.h - 2.0, 5, 40.0)
+		_ring(player.x + player.w / 2.0, player.y + player.h - 2.0, "#d6c797", 26.0, 0.28)
+		_sound(120.0, 0.09, "sine", 0.03, 55.0)  # landing thud
+	if was_grounded and not player.grounded and player.vy < -200.0:
+		_ring(player.x + player.w / 2.0, player.y + player.h, "#ffffff", 30.0, 0.32)  # jump ring
 	was_grounded = player.grounded
 	_springs(dt)
 	_seeds()
@@ -397,7 +416,9 @@ func _springs(dt: float) -> void:
 			p.coyote = 0.0
 			sp.squash = 0.25
 			spring_hold = 0.5
-			_burst(sp.x + sp.w / 2.0, sp.y, "#9ebc55", 6)
+			_burst(sp.x + sp.w / 2.0, sp.y, "#ff9ec4", 8)
+			_ring(sp.x + sp.w / 2.0, sp.y, "#ffd6e8", 60.0, 0.5)
+			_spiral(sp.x + sp.w / 2.0, sp.y, "#ffe9f2", 8, 90.0)
 			_sound(260.0, 0.16, "sine", 0.045, 760.0)
 
 
@@ -408,6 +429,8 @@ func _seeds() -> void:
 			sd.taken = true
 			seeds_collected += 1
 			_burst(sd.x + 11.0, sd.y + 11.0, "#ffd15c", 14)
+			_spiral(sd.x + 11.0, sd.y + 11.0, "#fff0a5", 10)
+			_ring(sd.x + 11.0, sd.y + 11.0, "#ffd15c", 44.0)
 			_sound(620.0, 0.18, "triangle", 0.05, 1240.0)
 
 
@@ -419,6 +442,8 @@ func _checkpoints() -> void:
 			c["lit"] = true
 			player.checkpoint_x = float(c["x"]) - 30.0
 			player.checkpoint_y = float(c["y"])
+			_spiral(float(c["x"]), float(c["y"]) - 40.0, "#ffb347", 14, 150.0)
+			_ring(float(c["x"]), float(c["y"]) - 40.0, "#ffd15c", 90.0, 0.7)
 			_sound(440.0, 0.12, "sine", 0.04, 880.0)
 		else:
 			break
@@ -443,6 +468,8 @@ func _player_hit_extra(e: Extra) -> void:
 		e.alive = false
 		p.defeated += 1
 		_sound(180.0, 0.13, "triangle", 0.04, 70.0)
+		_ring(e.x + e.w / 2.0, e.y + e.h / 2.0, "#fff0c2", 50.0, 0.4)
+		_spiral(e.x + e.w / 2.0, e.y + e.h / 2.0, "#c9f0a0", 8, 100.0)
 
 
 func _extras(dt: float) -> void:

@@ -9,6 +9,7 @@ const STORY := "The Hero Spark is waiting in the Sunleaf Ruins. Find it, master 
 var sim: GameSim
 var lsim: LevelSim  # same object as sim when the revamped level is loaded, else null
 var lr: LevelRenderer
+var hitstop: float = 0.0
 var idle_t := 0.0  # seconds Logan has stood still: after a few he turns to the player and waves
 var wave_anim: HeroAnim
 var legacy := false  # `-- --legacy` plays the original 5100 px parity level
@@ -58,6 +59,9 @@ func _ready() -> void:
 		lr = LevelRenderer.new(bg, glow_tex)
 	sfx = Sfx.new()
 	add_child(sfx)
+	sfx.rich = lsim != null
+	if lsim != null:
+		sfx.start_ambient()
 	sim.rng.randomize()
 	touch = TouchControls.new()
 	touch.sim = sim
@@ -194,6 +198,9 @@ func _physics_process(_delta: float) -> void:
 		"jump_pressed": Input.is_action_just_pressed("jump"),
 		"attack_pressed": Input.is_action_just_pressed("attack"),
 		"dash_pressed": Input.is_action_just_pressed("dash")}
+	if hitstop > 0.0:
+		hitstop -= 1.0 / 60.0  # a brief freeze on a sword hit makes it feel heavier
+		return
 	sim.update(1.0 / 60.0, inp)
 	if lsim != null:
 		lr.update(lsim, 1.0 / 60.0)
@@ -210,6 +217,15 @@ func _physics_process(_delta: float) -> void:
 
 
 func _drain_sound() -> void:
+	if lsim != null:
+		for ev in sim.sound_events:
+			if ev[0] == 155.0 and ev[3] == "square":
+				hitstop = 0.05
+	if lr != null and lr.zone_sting:
+		lr.zone_sting = false
+		if sim.state == "playing":
+			for n in [[523.0, 523.0, 0.18, "sine", 0.03], [659.0, 659.0, 0.18, "sine", 0.03], [784.0, 988.0, 0.4, "triangle", 0.035]]:
+				sim.sound_events.append(n)
 	for ev in sim.sound_events:
 		sfx.play(ev)
 	sim.sound_events.clear()
@@ -248,9 +264,10 @@ func _draw() -> void:
 		_draw_particles()
 	draw_set_transform_matrix(Transform2D.IDENTITY)
 	if sim.state == "playing":
-		_draw_hud()
 		if lsim != null:
 			lr.draw_hud(self, lsim)
+		else:
+			_draw_hud()
 	if sim.flash > 0.0:
 		draw_rect(Rect2(0, 0, W, H), Color(1, 0.945, 0.698, minf(0.65, sim.flash)))
 	if sim.state == "title":
@@ -355,6 +372,8 @@ func _draw_anim(id: String, anim: HeroAnim, foot_x: float, foot_y: float, direct
 func _draw_entities() -> void:
 	var cam := sim.camera_x
 	for g in sim.ghosts:
+		if lsim != null:
+			_draw_glow(g.x - cam, g.y - 30.0, 46.0, Color(0.55, 0.95, 1.0, g.life / 0.16 * 0.35))
 		_draw_anim("logan", g.animation, g.x - cam, g.y, g.direction, g.life / 0.16 * 0.26)
 	for e in sim.enemies:
 		if not e.alive and e.death_time >= 0.75:
@@ -405,6 +424,16 @@ func _draw_particles() -> void:
 	for pt in sim.particles:
 		var c := Color(pt["color"])
 		c.a = maxf(0.0, pt["life"] / pt["max"])
+		var kind: String = pt.get("kind", "")
+		if kind == "ring":
+			var k := 1.0 - c.a
+			draw_arc(Vector2(pt["x0"] - sim.camera_x, pt["y0"]), float(pt["size"]) * (0.25 + 0.75 * k), 0.0, TAU, 28, c, 3.0 * c.a + 1.0)
+			continue
+		if kind == "glow":
+			_draw_glow(pt["x"] - sim.camera_x, pt["y"], float(pt["size"]) * (0.6 + c.a), Color(c.r, c.g, c.b, c.a))
+			continue
+		if lsim != null and float(pt["size"]) >= 3.0 and c.a > 0.0 and String(pt["color"]) != "#d6c797":
+			_draw_glow(pt["x"] - sim.camera_x, pt["y"], float(pt["size"]) * 2.2, Color(c.r, c.g, c.b, c.a * 0.55))
 		draw_rect(Rect2(roundf(pt["x"] - sim.camera_x), roundf(pt["y"]), pt["size"], pt["size"]), c)
 
 
@@ -447,6 +476,9 @@ func _draw_hud() -> void:
 
 
 func _panel(title_kicker: String, title: String, body: String, button: String, extra: String) -> void:
+	if lsim != null:
+		lr.draw_panel(self, title_kicker, title, body, button, extra)
+		return
 	draw_rect(Rect2(0, 0, W, H), Color(4 / 255.0, 20 / 255.0, 18 / 255.0, 0.72))
 	var cx := W / 2.0
 	_text(title_kicker.to_upper(), Vector2(0, 200), 20, Color("ffd15c"), HORIZONTAL_ALIGNMENT_CENTER, W)

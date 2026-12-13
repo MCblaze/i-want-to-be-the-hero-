@@ -22,6 +22,7 @@ var banner_zone := ""
 var banner_t := 99.0
 var toast := ""
 var toast_t := 99.0
+var zone_sting := false  # set when a new zone starts; main plays the sting and clears it
 var _last_zone := ""
 var _last_cp := -1
 
@@ -49,6 +50,7 @@ func update(sim: LevelSim, dt: float) -> void:
 		_last_zone = z["name"]
 		banner_zone = z["name"]
 		banner_t = 0.0
+		zone_sting = true
 	if sim.cp_index != _last_cp:
 		if sim.cp_index >= 0 and _last_cp >= 0:
 			toast = "Checkpoint"
@@ -197,13 +199,53 @@ func _stone(c: CanvasItem, x: float, y: float, w: float, h: float, moss: bool) -
 
 
 func _floor(c: CanvasItem, x: float, y: float, w: float, h: float, t: float) -> void:
-	c.draw_rect(Rect2(x, y, w, h), Color("14231f"))
-	c.draw_rect(Rect2(x, y, w, 4.0), Color("2a4a36"))
-	var tx := x + 8.0
-	while tx < x + w:
-		var hh := 10.0 + fmod(tx * 1.3, 12.0)
-		c.draw_colored_polygon(PackedVector2Array([Vector2(tx, y), Vector2(tx + 9.0, y - hh), Vector2(tx + 18.0, y)]), Color("2b3a30"))
-		tx += 26.0
+	# layered soil: lit top, darker body, roots and pebbles, then a swaying grass lip with flowers
+	var top := Color("2d4a34")
+	var low := Color("0c1815")
+	c.draw_polygon(PackedVector2Array([Vector2(x, y), Vector2(x + w, y), Vector2(x + w, y + h), Vector2(x, y + h)]),
+		PackedColorArray([top, top, low, low]))
+	var seed_x := int(x)
+	var px := x + 10.0
+	while px < x + w - 6.0:
+		var k := int(px * 7.0 + seed_x) % 11
+		var py := y + 16.0 + float(k) * 4.0
+		if py < y + h - 8.0:
+			c.draw_circle(Vector2(px, py), 3.0 + float(k % 3), Color(0.30, 0.38, 0.33, 0.55))
+			c.draw_circle(Vector2(px - 1.0, py - 1.0), 1.6, Color(0.55, 0.64, 0.55, 0.35))
+		if k % 4 == 0:  # a root running down
+			c.draw_line(Vector2(px + 6.0, y + 6.0), Vector2(px + 2.0 + sin(px) * 6.0, y + 34.0 + k * 3.0), Color(0.33, 0.24, 0.15, 0.7), 2.0)
+		px += 34.0 + float(k % 4) * 6.0
+	# lip: dark rim, moss body, bright edge, all following one gentle wave so it reads as a continuous strip
+	var n := int(w / 12.0) + 2
+	var rim := PackedVector2Array([Vector2(x, y + 12.0)])
+	var moss := PackedVector2Array()
+	for i in n:
+		var lx := minf(x + i * 12.0, x + w)
+		var wave := sin((lx + seed_x) * 0.045) * 2.2
+		rim.append(Vector2(lx, y - 3.0 + wave))
+		moss.append(Vector2(lx, y - 5.0 + wave))
+	rim.append(Vector2(x + w, y + 12.0))
+	c.draw_colored_polygon(rim, Color("173a26"))
+	var strip := PackedVector2Array()
+	strip.append_array(moss)
+	for i in range(moss.size() - 1, -1, -1):
+		strip.append(Vector2(moss[i].x, moss[i].y + 11.0))
+	c.draw_colored_polygon(strip, Color("4f9a4a"))
+	c.draw_polyline(moss, Color("a6dc6c"), 2.0)
+	# swaying blades in three greens and the odd flower
+	var bx := x + 4.0
+	while bx < x + w - 4.0:
+		var k2 := int(bx * 3.0 + seed_x) % 9
+		var bh := 9.0 + float(k2) * 1.8
+		var sway := sin(t * 2.0 + bx * 0.05) * 3.0
+		var col: Color = [Color("6fbf55"), Color("4a9a45"), Color("93d86a")][k2 % 3]
+		var by := y - 4.0 + sin((bx + seed_x) * 0.045) * 2.2
+		c.draw_colored_polygon(PackedVector2Array([Vector2(bx, by + 3.0), Vector2(bx + 3.5 + sway, by - bh), Vector2(bx + 7.0, by + 3.0)]), col)
+		if k2 == 5:
+			var fy := by - bh - 2.0
+			c.draw_line(Vector2(bx + 3.0, by), Vector2(bx + 3.0 + sway * 0.6, fy), Color("3f8a40"), 1.5)
+			c.draw_circle(Vector2(bx + 3.0 + sway * 0.6, fy), 3.0, [Color("ffd15c"), Color("ff9ec4"), Color("fff0c2")][(k2 + int(bx)) % 3])
+		bx += 9.0
 	c.draw_texture_rect(glow, Rect2(x, y - 50.0, w, 70.0), false, Color(0.5, 0.9, 0.7, 0.10 + 0.04 * sin(t * 2.0)))
 
 
@@ -375,69 +417,277 @@ func draw_extras(c: CanvasItem, sim: LevelSim) -> void:
 		var a := 1.0 if e.alive else clampf((0.6 - e.death_time) / 0.3, 0.0, 1.0)
 		var flash := 0.5 if e.hurt > 0.0 else 0.0
 		var cx := x + e.w / 2.0
+		var bob := sin(t * 3.0 + e.x * 0.01)
+		var blink := 0.15 if fposmod(t * 0.7 + e.x * 0.013, 3.0) < 0.12 else 1.0
 		match e.t:
-			"spitter":
-				var body := Color("5a3a6e").lerp(Color.WHITE, flash)
-				c.draw_rect(Rect2(x + 8.0, e.y + 26.0, 30.0, 26.0), Color(body, a))
-				c.draw_circle(Vector2(cx, e.y + 24.0), 20.0, Color(body, a))
-				var mouth := Vector2(cx + e.dir * 18.0, e.y + 22.0)
-				c.draw_circle(mouth, 7.0 + (5.0 if e.telegraph else 0.0), Color(0.95, 0.55, 0.85, a))
+			"spitter":  # sporebloom: a purple mushroom that swells before it spits
+				var swell := 1.0 + (0.16 if e.telegraph else 0.04 * bob)
+				var body := Color("7a4f96").lerp(Color.WHITE, flash)
+				var base := Vector2(cx, e.y + e.h)
+				c.draw_colored_polygon(PackedVector2Array([base + Vector2(-13, 0), base + Vector2(13, 0), base + Vector2(8, -26), base + Vector2(-8, -26)]), Color("d9c7a8", a))
+				var capc := base + Vector2(0, -30.0 - bob)
+				c.draw_circle(capc, 24.0 * swell, Color(body, a))
+				c.draw_rect(Rect2(capc.x - 24.0 * swell, capc.y, 48.0 * swell, 8.0), Color(0.18, 0.08, 0.26, a * 0.6))
+				for k in 3:
+					c.draw_circle(capc + Vector2(-12 + k * 12, -12 - (k % 2) * 4), 4.0, Color(1.0, 0.85, 0.95, a * 0.9))
+				var eyes := capc + Vector2(e.dir * 6.0, 4.0)
+				c.draw_circle(eyes + Vector2(-6, 0), 4.5, Color(1, 1, 0.9, a))
+				c.draw_circle(eyes + Vector2(6, 0), 4.5, Color(1, 1, 0.9, a))
+				c.draw_circle(eyes + Vector2(-6 + e.dir * 1.5, 0), 2.2 * blink, Color(0.1, 0.05, 0.15, a))
+				c.draw_circle(eyes + Vector2(6 + e.dir * 1.5, 0), 2.2 * blink, Color(0.1, 0.05, 0.15, a))
+				var mouth := capc + Vector2(e.dir * 22.0, 8.0)
+				c.draw_circle(mouth, 5.0 + (6.0 if e.telegraph else 0.0), Color(0.95, 0.5, 0.85, a))
 				if e.telegraph:
-					c.draw_texture_rect(glow, Rect2(mouth.x - 28.0, mouth.y - 28.0, 56.0, 56.0), false, Color(1.0, 0.6, 0.9, 0.8))
-				c.draw_circle(Vector2(cx - e.dir * 4.0, e.y + 14.0), 3.0, Color(1, 1, 0.8, a))
-			"diver":
+					c.draw_texture_rect(glow, Rect2(mouth.x - 32.0, mouth.y - 32.0, 64.0, 64.0), false, Color(1.0, 0.6, 0.9, 0.85))
+			"diver":  # glimmer-bug: a teal bulb on a silk thread with fluttering wings
 				if e.state == "hang" or e.state == "rise":
-					c.draw_line(Vector2(cx, 0.0), Vector2(cx, e.y + 6.0), Color(0.78, 0.85, 0.7, 0.5), 2.0)
+					c.draw_line(Vector2(cx, 0.0), Vector2(cx, e.y + 6.0), Color(0.85, 0.92, 0.8, 0.55), 2.0)
 				var wob := sin(t * 8.0) * 3.0 if e.state == "tell" else 0.0
-				var body2 := Color("2f6b57").lerp(Color.WHITE, flash)
-				c.draw_circle(Vector2(cx + wob, e.y + 28.0), 22.0, Color(body2, a))
-				c.draw_colored_polygon(PackedVector2Array([Vector2(cx - 14.0 + wob, e.y + 42.0), Vector2(cx + wob, e.y + 62.0), Vector2(cx + 14.0 + wob, e.y + 42.0)]), Color(0.9, 0.85, 0.7, a))
-				var eye := Color(1.0, 0.4, 0.3, a) if e.state == "tell" or e.state == "drop" else Color(1, 1, 0.8, a)
-				c.draw_circle(Vector2(cx - 7.0 + wob, e.y + 24.0), 4.0, eye)
-				c.draw_circle(Vector2(cx + 7.0 + wob, e.y + 24.0), 4.0, eye)
-			"pup":
-				var body3 := Color("6d7a4a").lerp(Color.WHITE, flash)
-				c.draw_rect(Rect2(x + 4.0, e.y + 16.0, 38.0, 36.0), Color(body3, a))
-				c.draw_circle(Vector2(cx, e.y + 16.0), 19.0, Color(body3, a))
-				var sx := cx + e.dir * 22.0
-				c.draw_rect(Rect2(sx - 6.0, e.y + 8.0, 12.0, 40.0), Color(0.72, 0.78, 0.66, a))  # the shield blocks frontal hits
-				c.draw_rect(Rect2(sx - 6.0, e.y + 8.0, 12.0, 40.0), Color(0.2, 0.3, 0.2, a), false, 2.0)
-				c.draw_circle(Vector2(cx - e.dir * 6.0, e.y + 12.0), 3.0, Color(1, 1, 0.8, a))
+				var ctr := Vector2(cx + wob, e.y + 28.0)
+				var flap := sin(t * 22.0) * 0.5 + 0.5
+				for sd in [-1.0, 1.0]:
+					c.draw_colored_polygon(PackedVector2Array([ctr + Vector2(sd * 10, -4), ctr + Vector2(sd * (34.0 + flap * 8.0), -18.0 - flap * 8.0), ctr + Vector2(sd * 30, 6)]), Color(0.7, 1.0, 0.95, a * 0.45))
+				var body2 := Color("2f8a70").lerp(Color.WHITE, flash)
+				c.draw_texture_rect(glow, Rect2(ctr.x - 34, ctr.y - 34, 68, 68), false, Color(0.5, 1.0, 0.8, 0.35 * a))
+				c.draw_circle(ctr, 21.0, Color(body2, a))
+				c.draw_circle(ctr + Vector2(-6, -7), 7.0, Color(1, 1, 1, a * 0.25))
+				c.draw_colored_polygon(PackedVector2Array([ctr + Vector2(-12, 14), ctr + Vector2(0, 34), ctr + Vector2(12, 14)]), Color(0.95, 0.88, 0.7, a))  # stinger
+				var eye := Color(1.0, 0.4, 0.3, a) if e.state == "tell" or e.state == "drop" else Color(1, 1, 0.85, a)
+				c.draw_circle(ctr + Vector2(-7, -2), 5.0, eye)
+				c.draw_circle(ctr + Vector2(7, -2), 5.0, eye)
+				c.draw_circle(ctr + Vector2(-7, -2), 2.0 * blink, Color(0.05, 0.1, 0.1, a))
+				c.draw_circle(ctr + Vector2(7, -2), 2.0 * blink, Color(0.05, 0.1, 0.1, a))
+			"pup":  # moss pup: round body, four stepping legs, floppy leaf ears, a plank shield held in front
+				var body3 := Color("7f8f4f").lerp(Color.WHITE, flash)
+				var gy := e.y + e.h
+				var step := t * 10.0
+				for k in 4:
+					var lx := cx - 16.0 + k * 11.0
+					var lift := maxf(0.0, sin(step + k * 1.6)) * 5.0
+					c.draw_rect(Rect2(lx - 3.0, gy - 12.0 - lift, 6.0, 12.0), Color(0.36, 0.42, 0.24, a))
+				c.draw_circle(Vector2(cx, gy - 26.0 + bob), 22.0, Color(body3, a))
+				c.draw_rect(Rect2(cx - 22.0, gy - 26.0 + bob, 44.0, 12.0), Color(body3, a))
+				for k in 3:  # a tuft of leaves on the back
+					_leaf(c, Vector2(cx - e.dir * 10.0 + (k - 1) * 8.0, gy - 44.0 + bob), -PI / 2.0 + (k - 1) * 0.5, 16.0, Color(0.35, 0.75, 0.35, a))
+				var hx := cx + e.dir * 10.0
+				c.draw_circle(Vector2(hx, gy - 30.0 + bob), 3.5, Color(1, 1, 0.85, a))
+				c.draw_circle(Vector2(hx + e.dir * 1.2, gy - 30.0 + bob), 1.6 * blink, Color(0.05, 0.1, 0.05, a))
+				_leaf(c, Vector2(cx - e.dir * 4.0, gy - 40.0 + bob), PI / 2.0 + e.dir * 1.2, 14.0, Color(0.30, 0.55, 0.30, a))
+				var sx := cx + e.dir * 26.0
+				c.draw_rect(Rect2(sx - 7.0, gy - 46.0, 14.0, 42.0), Color(0.62, 0.45, 0.26, a))
+				for k in 3:
+					c.draw_line(Vector2(sx - 7.0, gy - 40.0 + k * 13.0), Vector2(sx + 7.0, gy - 40.0 + k * 13.0), Color(0.35, 0.24, 0.12, a), 2.0)
+				c.draw_rect(Rect2(sx - 7.0, gy - 46.0, 14.0, 42.0), Color(0.25, 0.17, 0.08, a), false, 2.0)
 
 
 func draw_foreground(c: CanvasItem, sim: LevelSim) -> void:
 	var cam := sim.camera_x
-	# foreground foliage at the top edge and grass at the bottom, moving faster than the world; kept off the play area
-	for i in 14:
-		var x := fposmod(i * 190.0 - cam * 1.25, W + 380.0) - 190.0
-		var h := 60.0 + fmod(i * 37.0, 50.0)
-		c.draw_colored_polygon(PackedVector2Array([Vector2(x - 60, -4), Vector2(x + 60, -4), Vector2(x + 20, h), Vector2(x - 10, h + 18.0), Vector2(x - 40, h - 8.0)]),
-			Color(0.03, 0.14, 0.10, 0.92))
-		c.draw_circle(Vector2(x, h * 0.3), 46.0, Color(0.05, 0.19, 0.13, 0.9))
-	for i in 24:
-		var gx := fposmod(i * 120.0 - cam * 1.3, W + 240.0) - 120.0
-		var gh := 22.0 + fmod(i * 29.0, 26.0)
-		c.draw_colored_polygon(PackedVector2Array([Vector2(gx, H + 2.0), Vector2(gx + 8.0, H - gh), Vector2(gx + 18.0, H + 2.0)]), Color(0.03, 0.15, 0.09, 0.95))
+	var t := sim.level_time
+	# soft hanging fronds at the top: thin curved leaves with a mid-rib, translucent, swaying; never a solid blob
+	for i in 9:
+		var x := fposmod(i * 230.0 - cam * 1.2, W + 460.0) - 230.0
+		var len := 70.0 + fmod(i * 41.0, 60.0)
+		var sw := sin(t * 0.9 + i * 1.3) * 10.0
+		for j in 4:
+			var ang := -0.55 + j * 0.37
+			var tip := Vector2(x + sin(ang) * len + sw, -6.0 + cos(ang) * len)
+			var mid := Vector2(x + sin(ang) * len * 0.5 + sw * 0.4, -6.0 + cos(ang) * len * 0.5)
+			var nrm := Vector2(cos(ang), -sin(ang)) * 9.0
+			var shade := 0.10 + 0.04 * j
+			c.draw_colored_polygon(PackedVector2Array([Vector2(x, -6.0), mid + nrm, tip, mid - nrm]), Color(0.05 + shade, 0.20 + shade, 0.12 + shade * 0.5, 0.55))
+			c.draw_line(Vector2(x, -6.0), tip, Color(0.45, 0.75, 0.40, 0.35), 1.5)
+	# low foreground grass tufts at the bottom edge
+	for i in 18:
+		var gx := fposmod(i * 150.0 - cam * 1.3, W + 300.0) - 150.0
+		for j in 5:
+			var gh := 20.0 + fmod(i * 29.0 + j * 13.0, 22.0)
+			var sway := sin(t * 1.8 + i + j) * 4.0
+			c.draw_colored_polygon(PackedVector2Array([Vector2(gx + j * 7.0, H + 2.0), Vector2(gx + j * 7.0 + 3.0 + sway, H - gh), Vector2(gx + j * 7.0 + 8.0, H + 2.0)]),
+				Color(0.08 + j * 0.02, 0.28 + j * 0.03, 0.14, 0.7))
 	# vignette
 	c.draw_texture_rect(glow, Rect2(-300, -200, W + 600.0, H + 400.0), false, Color(0, 0, 0, 0.0))
 
 
+# ------------------------------------------------------------------ HUD and menus (drawn in code)
+
+const GOLD := Color("ffd15c")
+const CREAM := Color("fff0c2")
+const PANEL := Color(0.02, 0.10, 0.10, 0.82)
+
+var heart_flash := 0.0
+var _last_hp := -1
+var ui_t := 0.0
+
+
+func _chamfer(r: Rect2, k: float) -> PackedVector2Array:
+	return PackedVector2Array([
+		Vector2(r.position.x + k, r.position.y), Vector2(r.end.x - k, r.position.y), Vector2(r.end.x, r.position.y + k),
+		Vector2(r.end.x, r.end.y - k), Vector2(r.end.x - k, r.end.y), Vector2(r.position.x + k, r.end.y),
+		Vector2(r.position.x, r.end.y - k), Vector2(r.position.x, r.position.y + k)])
+
+
+func _leaf(c: CanvasItem, p: Vector2, ang: float, size: float, col: Color) -> void:
+	var d := Vector2(cos(ang), sin(ang))
+	var n := Vector2(-d.y, d.x)
+	c.draw_colored_polygon(PackedVector2Array([p, p + d * size * 0.5 + n * size * 0.28, p + d * size, p + d * size * 0.5 - n * size * 0.28]), col)
+
+
+## Carved-leaf panel: dark glass body, gold double border, chamfered corners with a small leaf at each corner.
+func frame(c: CanvasItem, r: Rect2, alpha: float = 1.0) -> void:
+	var pts := _chamfer(r, 10.0)
+	c.draw_colored_polygon(pts, Color(PANEL, PANEL.a * alpha))
+	c.draw_colored_polygon(_chamfer(Rect2(r.position.x + 3, r.position.y + 3, r.size.x - 6, 12.0), 6.0), Color(1, 1, 1, 0.05 * alpha))
+	var edge := pts.duplicate()
+	edge.append(pts[0])
+	c.draw_polyline(edge, Color(GOLD, 0.85 * alpha), 2.0)
+	var inner := _chamfer(Rect2(r.position.x + 5, r.position.y + 5, r.size.x - 10, r.size.y - 10), 7.0)
+	inner.append(inner[0])
+	c.draw_polyline(inner, Color(0.45, 0.75, 0.45, 0.35 * alpha), 1.0)
+	var leaf := Color(0.45, 0.80, 0.45, 0.9 * alpha)
+	_leaf(c, r.position + Vector2(6, 6), 0.8, 14.0, leaf)
+	_leaf(c, Vector2(r.end.x - 6, r.position.y + 6), PI - 0.8, 14.0, leaf)
+	_leaf(c, Vector2(r.position.x + 6, r.end.y - 6), -0.8, 14.0, leaf)
+	_leaf(c, Vector2(r.end.x - 6, r.end.y - 6), PI + 0.8, 14.0, leaf)
+
+
+func _heart(c: CanvasItem, p: Vector2, sz: float, full: bool, pulse: float) -> void:
+	var s := sz * (1.0 + 0.12 * pulse)
+	var col := Color("ff5a6e") if full else Color("3a2f33")
+	if full:
+		c.draw_texture_rect(glow, Rect2(p.x - s * 1.2, p.y - s * 1.1, s * 2.4, s * 2.4), false, Color(1.0, 0.3, 0.4, 0.35 + 0.35 * pulse))
+	c.draw_circle(p + Vector2(-s * 0.32, -s * 0.12), s * 0.38, col)
+	c.draw_circle(p + Vector2(s * 0.32, -s * 0.12), s * 0.38, col)
+	c.draw_colored_polygon(PackedVector2Array([p + Vector2(-s * 0.68, 0.0), p + Vector2(s * 0.68, 0.0), p + Vector2(0, s * 0.78)]), col)
+	if full:
+		c.draw_circle(p + Vector2(-s * 0.4, -s * 0.22), s * 0.12, Color(1, 1, 1, 0.7))
+	else:
+		c.draw_polyline(PackedVector2Array([p + Vector2(-s * 0.68, 0.0), p + Vector2(0, s * 0.78), p + Vector2(s * 0.68, 0.0)]), Color(0.6, 0.5, 0.55, 0.5), 1.5)
+
+
+func _seed_icon(c: CanvasItem, p: Vector2, t: float) -> void:
+	c.draw_texture_rect(glow, Rect2(p.x - 20, p.y - 20, 40, 40), false, Color(1.0, 0.85, 0.35, 0.45 + 0.2 * sin(t * 3.0)))
+	c.draw_colored_polygon(PackedVector2Array([p + Vector2(0, -11), p + Vector2(8, 0), p + Vector2(0, 11), p + Vector2(-8, 0)]), GOLD)
+	c.draw_colored_polygon(PackedVector2Array([p + Vector2(0, -11), p + Vector2(8, 0), p + Vector2(0, 0)]), Color("fff3b0"))
+
+
+func _text(c: CanvasItem, s: String, pos: Vector2, size: int, col: Color, align: int = HORIZONTAL_ALIGNMENT_LEFT, width: float = -1.0) -> void:
+	c.draw_string(font, pos + Vector2(1.5, 1.5), s, align, width, size, Color(0, 0, 0, col.a * 0.6))
+	c.draw_string(font, pos, s, align, width, size, col)
+
+
 func draw_hud(c: CanvasItem, sim: LevelSim) -> void:
-	var f: Font = font
-	# seeds and progress, top right under the pause button
+	var p := sim.player
+	ui_t += 1.0 / 60.0
+	if _last_hp >= 0 and p.health < _last_hp:
+		heart_flash = 1.0
+	_last_hp = p.health
+	heart_flash = maxf(0.0, heart_flash - 1.0 / 30.0)
+	# health + dash panel
+	var hw := 40.0 + p.max_health * 36.0 + 80.0
+	frame(c, Rect2(20, 18, hw, 84))
+	_text(c, "LOGAN", Vector2(40, 44), 18, CREAM)
+	var low := p.health <= 1
+	for i in p.max_health:
+		var pulse := heart_flash if i == p.health else (0.5 + 0.5 * sin(ui_t * 7.0) if (low and i < p.health) else 0.0)
+		_heart(c, Vector2(52 + i * 36, 72), 17.0, i < p.health, pulse)
+	# dash ring
+	var rc := Vector2(20 + hw - 44, 60)
+	c.draw_circle(rc, 22.0, Color(0, 0, 0, 0.45))
+	if p.has_spark:
+		var ready := p.dash_cooldown <= 0.0
+		var frac := 1.0 - clampf(p.dash_cooldown / 0.65, 0.0, 1.0)
+		c.draw_arc(rc, 19.0, -PI / 2.0, -PI / 2.0 + TAU * frac, 32, Color("fff0a5") if ready else Color("7fb0a8"), 4.0)
+		if ready:
+			c.draw_texture_rect(glow, Rect2(rc.x - 30, rc.y - 30, 60, 60), false, Color(1.0, 0.9, 0.45, 0.4 + 0.2 * sin(ui_t * 4.0)))
+		c.draw_colored_polygon(PackedVector2Array([rc + Vector2(-3, -11), rc + Vector2(8, -1), rc + Vector2(1, -1), rc + Vector2(4, 11), rc + Vector2(-8, 1), rc + Vector2(-1, 1)]), Color("fff0a5") if ready else Color("9fc4bc"))
+	else:
+		c.draw_arc(rc, 19.0, 0.0, TAU, 32, Color(0.35, 0.40, 0.40), 3.0)
+		_text(c, "?", rc + Vector2(-5, 7), 20, Color(0.5, 0.55, 0.55))
+	# objective chip under the panel
+	var obj := "Find the Hero Spark"
+	if p.has_spark:
+		obj = "Defeat the Mossback Guardian" if sim.boss_awake else "Dash on - reach the ancient gate"
+	_text(c, obj, Vector2(30, 126), 16, Color(GOLD, 0.95))
+	# seeds, top right under the pause button
 	var total := sim.seeds.size()
-	c.draw_rect(Rect2(W - 204.0, 58.0, 190.0, 30.0), Color(0.03, 0.15, 0.14, 0.75))
-	c.draw_colored_polygon(PackedVector2Array([Vector2(W - 190, 73), Vector2(W - 181, 64), Vector2(W - 172, 73), Vector2(W - 181, 82)]), Color("ffd15c"))
-	c.draw_string(f, Vector2(W - 162.0, 80.0), "Hero Seeds %d / %d" % [sim.seeds_collected, total], HORIZONTAL_ALIGNMENT_LEFT, -1.0, 16, Color("fff0c2"))
-	# progress bar along the top
-	var pct := clampf(sim.player.x / sim.world_width, 0.0, 1.0)
-	c.draw_rect(Rect2(0, 0, W, 4.0), Color(0, 0, 0, 0.35))
-	c.draw_rect(Rect2(0, 0, W * pct, 4.0), Color("ffd15c"))
-	# zone banner
+	frame(c, Rect2(W - 214, 58, 194, 40))
+	_seed_icon(c, Vector2(W - 190, 78), ui_t)
+	_text(c, "%d / %d" % [sim.seeds_collected, total], Vector2(W - 168, 85), 20, CREAM)
+	_text(c, "SEEDS", Vector2(W - 100, 84), 12, Color(0.75, 0.85, 0.7))
+	_progress_path(c, sim)
+	# boss plate
+	if sim.boss_awake and sim.boss.alive:
+		var bw := 520.0
+		var bx := W * 0.5 - bw * 0.5
+		frame(c, Rect2(bx, 84, bw, 52))
+		_text(c, "MOSSBACK GUARDIAN", Vector2(bx, 106), 15, CREAM, HORIZONTAL_ALIGNMENT_CENTER, bw)
+		c.draw_rect(Rect2(bx + 22, 114, bw - 44, 11), Color(0.08, 0.12, 0.10))
+		var fr := float(sim.boss.health) / float(sim.boss.max_health)
+		c.draw_rect(Rect2(bx + 22, 114, (bw - 44) * fr, 11), Color("9fd45a"))
+		c.draw_rect(Rect2(bx + 22, 114, (bw - 44) * fr, 4), Color("d8f08a"))
+	# zone banner: slides in, gold flourish lines either side
 	if banner_t < 3.6 and banner_zone != "":
 		var a := clampf(minf(banner_t / 0.5, (3.6 - banner_t) / 0.8), 0.0, 1.0)
-		c.draw_string(f, Vector2(0, 150.0), banner_zone.to_upper(), HORIZONTAL_ALIGNMENT_CENTER, W, 46, Color(1.0, 0.94, 0.76, a))
-		c.draw_rect(Rect2(W * 0.5 - 90.0, 162.0, 180.0, 2.0), Color(1.0, 0.82, 0.36, a))
+		var slide := (1.0 - clampf(banner_t / 0.5, 0.0, 1.0)) * 40.0
+		_text(c, "ZONE", Vector2(0, 168 - slide), 14, Color(0.75, 0.9, 0.7, a), HORIZONTAL_ALIGNMENT_CENTER, W)
+		_text(c, banner_zone.to_upper(), Vector2(0, 214 - slide), 50, Color(1.0, 0.95, 0.78, a), HORIZONTAL_ALIGNMENT_CENTER, W)
+		var lw := 160.0 * a
+		c.draw_line(Vector2(W * 0.5 - 40 - lw, 196 - slide), Vector2(W * 0.5 - 40, 196 - slide), Color(GOLD, a * 0.0), 2.0)
+		c.draw_line(Vector2(W * 0.5 - 150 - lw, 232 - slide), Vector2(W * 0.5 - 20, 232 - slide), Color(GOLD, a), 2.0)
+		c.draw_line(Vector2(W * 0.5 + 20, 232 - slide), Vector2(W * 0.5 + 150 + lw, 232 - slide), Color(GOLD, a), 2.0)
+		c.draw_colored_polygon(PackedVector2Array([Vector2(W * 0.5, 224 - slide), Vector2(W * 0.5 + 8, 232 - slide), Vector2(W * 0.5, 240 - slide), Vector2(W * 0.5 - 8, 232 - slide)]), Color(GOLD, a))
 	if toast_t < 1.6:
 		var a2 := clampf((1.6 - toast_t) / 0.6, 0.0, 1.0)
-		c.draw_string(f, Vector2(0, 205.0), toast, HORIZONTAL_ALIGNMENT_CENTER, W, 22, Color(1.0, 0.86, 0.4, a2))
+		_text(c, toast, Vector2(0, 275.0 - (1.0 - a2) * 10.0), 22, Color(1.0, 0.86, 0.4, a2), HORIZONTAL_ALIGNMENT_CENTER, W)
+	if sim.paused:
+		c.draw_rect(Rect2(0, 0, W, H), Color(0.02, 0.08, 0.07, 0.72))
+		frame(c, Rect2(W * 0.5 - 230, H * 0.5 - 90, 460, 170))
+		_text(c, "QUEST PAUSED", Vector2(0, H * 0.5 - 20), 48, GOLD, HORIZONTAL_ALIGNMENT_CENTER, W)
+		_text(c, "Press Escape to continue", Vector2(0, H * 0.5 + 30), 20, CREAM, HORIZONTAL_ALIGNMENT_CENTER, W)
+
+
+## A mini map of the whole level: zones as segments, checkpoints as lanterns, Logan as a glowing diamond.
+func _progress_path(c: CanvasItem, sim: LevelSim) -> void:
+	var x0 := 400.0
+	var x1 := W - 240.0
+	var y := 36.0
+	frame(c, Rect2(x0 - 22, 14, x1 - x0 + 44, 44))
+	c.draw_line(Vector2(x0, y), Vector2(x1, y), Color(0.25, 0.35, 0.30), 4.0)
+	var pct := clampf(sim.player.x / sim.world_width, 0.0, 1.0)
+	c.draw_line(Vector2(x0, y), Vector2(x0 + (x1 - x0) * pct, y), GOLD, 4.0)
+	for z in sim.zones:
+		var zx := x0 + (x1 - x0) * float(z["x0"]) / sim.world_width
+		c.draw_line(Vector2(zx, y - 7), Vector2(zx, y + 7), Color(0.75, 0.9, 0.7, 0.8), 2.0)
+	for i in sim.checkpoints.size():
+		var cx := x0 + (x1 - x0) * float(sim.checkpoints[i]["x"]) / sim.world_width
+		var lit := i <= sim.cp_index
+		c.draw_circle(Vector2(cx, y), 4.0, Color("ffb347") if lit else Color(0.35, 0.40, 0.38))
+		if lit:
+			c.draw_texture_rect(glow, Rect2(cx - 9, y - 9, 18, 18), false, Color(1.0, 0.7, 0.3, 0.6))
+	var px := x0 + (x1 - x0) * pct
+	c.draw_texture_rect(glow, Rect2(px - 16, y - 16, 32, 32), false, Color(1.0, 0.9, 0.5, 0.7))
+	c.draw_colored_polygon(PackedVector2Array([Vector2(px, y - 8), Vector2(px + 6, y), Vector2(px, y + 8), Vector2(px - 6, y)]), Color.WHITE)
+
+
+## Title, result and other full-screen panels for the new level.
+func draw_panel(c: CanvasItem, kicker: String, title: String, body: String, button: String, extra: String) -> void:
+	ui_t += 1.0 / 60.0
+	c.draw_rect(Rect2(0, 0, W, H), Color(0.02, 0.09, 0.08, 0.74))
+	for i in 18:  # drifting golden motes
+		var mx := fposmod(i * 97.0 + ui_t * (10.0 + i % 5 * 4.0), W)
+		var my := fposmod(i * 173.0 - ui_t * (14.0 + i % 4 * 6.0), H)
+		c.draw_texture_rect(glow, Rect2(mx - 8, my - 8, 16, 16), false, Color(1.0, 0.88, 0.5, 0.35 + 0.25 * sin(ui_t * 2.0 + i)))
+	frame(c, Rect2(W * 0.5 - 430, 150, 860, 400))
+	_text(c, kicker.to_upper(), Vector2(0, 200), 20, GOLD, HORIZONTAL_ALIGNMENT_CENTER, W)
+	_text(c, title, Vector2(0, 280), 68, CREAM, HORIZONTAL_ALIGNMENT_CENTER, W)
+	var lines := body.split("\n")
+	for i in lines.size():
+		_text(c, lines[i], Vector2(0, 340 + i * 28), 19, Color("e6efd0"), HORIZONTAL_ALIGNMENT_CENTER, W)
+	var bob := sin(ui_t * 3.0) * 2.0
+	var br := Rect2(W * 0.5 - 170, 432 + bob, 340, 56)
+	c.draw_texture_rect(glow, Rect2(br.position.x - 40, br.position.y - 30, br.size.x + 80, br.size.y + 60), false, Color(1.0, 0.8, 0.35, 0.35 + 0.15 * sin(ui_t * 3.0)))
+	c.draw_colored_polygon(_chamfer(br, 12.0), GOLD)
+	c.draw_colored_polygon(_chamfer(Rect2(br.position.x, br.position.y, br.size.x, 22.0), 12.0), Color(1, 1, 1, 0.18))
+	_text(c, button, Vector2(br.position.x, br.position.y + 37), 24, Color("1b2b24"), HORIZONTAL_ALIGNMENT_CENTER, br.size.x)
+	if extra != "":
+		_text(c, extra, Vector2(0, 520), 15, Color("c8d6b3"), HORIZONTAL_ALIGNMENT_CENTER, W)

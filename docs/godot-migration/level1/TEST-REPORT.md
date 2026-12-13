@@ -19,3 +19,10 @@ The bot does not explore, hesitate or read the screen. A person will take longer
 
 ## Not verified (needs the Creative Director)
 Feel, difficulty, sound, fun, real play time, real-tablet touch, web export in a browser for the new level, art quality. Per-zone screenshots were checked by eye for 4 spots only (rooms 0, about 9, about 15, about 21). Asset rights are UNKNOWN (CREDITS.md). No Codex image generation was run (release readiness BLOCKED, cost UNKNOWN).
+
+## Polish pass verification (2026-12-13)
+- Godot suite: 187 checks, 0 failures (5 new: crumble jump-through, reach 110 vs 70 px, layered sound deterministic with echo tail, looping ambient, ring/spiral effects).
+- Screenshots reviewed by eye: Trailhead, Ruin Crossing (spitter, pup, marshmallow, lantern, thorn crystals), Canopy (diver), Guardian Court, plus the new HUD (hearts, dash ring, mini progress path, seeds plate, zone banner).
+- NOT verified: how it feels to play, sound quality (nobody has listened), difficulty with the longer sword, the real play time (the bot is a lower bound), touch on a tablet, the web export of the new level.
+- Third-party art: none added. Candidates are listed in ASSET-LOG.md, not downloaded. Rights remain UNKNOWN.
+- Bot after the polish pass: WON, 190 s (3.2 min, a lower bound), 4 deaths, 7/11 seeds. An earlier rerun was STUCK at x=44382: a pit floor with a solid crumble platform 64 px overhead and a 70 px wall, so nobody could climb out. Fix: crumbles can be jumped up through, the last crumble in that room is higher, and the generator now fails if both ends of a pit floor lack head room. A real player could have hit this trap too.

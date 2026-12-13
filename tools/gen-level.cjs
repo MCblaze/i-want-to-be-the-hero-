@@ -221,7 +221,7 @@ thorn(o + 250, o + 120, o + 480);
 extra("pup", o + 700, G, o + 560, o + 1000, -1);
 o = room(0, { pits: [[300, 900, 1]] });
 moving(o + 360, 560, 110, "x", 110, 3.8);
-crumble(o + 620, 560, 110); crumble(o + 800, 540, 110);
+crumble(o + 620, 560, 110); crumble(o + 800, 500, 110);  // the last one is high enough to leave head room for climbing out of the pit
 cp(o + 1235);
 o = room(24, {});
 cp(o + 300);
@@ -258,6 +258,12 @@ for (const e of level.extras) if (e.t !== "diver" && !standable.some(p => p.y ==
 for (const h of level.hazards) if (!standable.some(p => p.y === G && h[0] >= p.x && h[0] + h[2] <= p.x + p.w)) errs.push(`hazard at ${h[0]} is not on ground`);
 for (const c of level.checkpoints) if (!standable.some(p => p.y === G && c[0] - 30 >= p.x && c[0] - 30 <= p.x + p.w)) errs.push(`checkpoint at ${c[0]} respawns over no ground`);
 for (const s of level.springs) if (!standable.some(p => p.y === G && s[0] >= p.x && s[0] + s[2] <= p.x + p.w)) errs.push(`spring at ${s[0]} is not on ground`);
+// head room: the player must rise 70 px to climb out of a recovery floor, so at least one end of every floor needs a clear column
+// (nothing solid lower than 556 within 90 px of that end; moving platforms count as blocking because they pass overhead)
+for (const f of level.platforms.filter(q => q.k === "floor")) {
+  const blocked = (x0, x1) => level.platforms.some(p => !["floor", "ground", "oneway", "bridge", "crumble"].includes(p.k) && p.x < x1 && p.x + p.w > x0 && p.y + p.h > 556 && p.y < 690);
+  if (blocked(f.x + f.w - 90, f.x + f.w) && blocked(f.x, f.x + 90)) errs.push(`no head room to climb out of the pit floor at ${f.x}`);
+}
 for (const p of level.platforms) if (p.k === "crumble" && p.w < 100) errs.push(`crumble too narrow at ${p.x}`);
 // hazards (spikes) need a fair jump: no ceiling over the jump arc and a clear landing with no enemy in reach
 for (const h of level.hazards) {

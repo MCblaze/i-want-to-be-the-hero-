@@ -348,6 +348,30 @@ func _test_level(manifest: Dictionary) -> void:
 	var s := _level_sim(manifest)
 	_check(s.world_width == 47360.0 and s.zones.size() == 6, "level: 37 rooms, 6 zones")
 	_check(s.seeds.size() == 11 and s.checkpoints.size() >= 15, "level: seeds and checkpoints loaded")
+	# polish pass: reach, effects and layered sound
+	_check(s.attack_hitbox().w == 110.0 and plain.attack_hitbox().w == 70.0, "level: sword reach is 110 px in the new level and 70 px in the original")
+	var rich := Sfx.synth_rich(300.0, 120.0, 0.1, "sawtooth", 0.04)
+	var rich2 := Sfx.synth_rich(300.0, 120.0, 0.1, "sawtooth", 0.04)
+	_check(rich.data == rich2.data and rich.data.size() > Sfx.synth(300.0, 120.0, 0.1, "sawtooth", 0.04).data.size(), "sfx: layered synthesis is deterministic and has an echo tail")
+	_check(Sfx.ambient_loop(1.0).loop_mode == AudioStreamWAV.LOOP_FORWARD, "sfx: the ambient bed loops")
+	var fx := _level_sim(manifest)
+	fx._ring(100.0, 100.0, "#ffffff", 30.0)
+	fx._spiral(100.0, 100.0, "#ffffff", 6)
+	var rings := 0
+	for pt in fx.particles:
+		if pt.get("kind", "") == "ring":
+			rings += 1
+	_check(rings == 1 and fx.particles.size() == 7, "level: ring and spiral effects are added as particles")
+	var cj := _level_sim(manifest)
+	var crj := _first(cj, "crumble")
+	cj.player.x = crj.x + 30.0
+	cj.player.y = crj.y + crj.h + 6.0  # just under it
+	cj.player.vy = -500.0
+	cj.player.grounded = false
+	cj.player.invulnerable = 9.0
+	for i in 10:
+		cj.update(1.0 / 60.0, {})
+	_check(cj.player.y + cj.player.h <= crj.y + 4.0 or cj.player.y < crj.y, "level: the player can jump up through a crumble platform (no pit trap)")
 	# moving platform carries its rider
 	var mv := _first(s, "moving")
 	_put_on(s, mv)
