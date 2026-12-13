@@ -24,9 +24,9 @@ Goal: a clean Godot 4 project at feature parity, ready for the gameplay revamp. 
 ## Open decisions
 - Godot version to pin (verify latest 4.x stable first).
 - Paid Aseprite acceptable, or free tools only.
-- Where `docs/concept-art` (42 MB) lives: Figma, Drive, or both.
+- RESOLVED 2026-12-13: concept art (4 PNGs, about 9.5 MB) is stored in both Figma (Concept Art page) and Drive (`IWTBTH/reference`).
 
 ## Links (filled in as created)
 - Notion: https://app.notion.com/p/435a2b7d211481fb9294e72eaf03e9fa (private draft)
-- Figma: https://www.figma.com/design/f3MS0thjf75GeMqRMKZ0Cu (26 images: 3 characters, 4 enemies/boss, 12 environment, 7 UI/props; Concept Art page empty pending decision; every frame labelled rights UNKNOWN)
-- Google Drive: https://drive.google.com/drive/folders/1BT7VhxhwnrLwtz9gfx-m_3lCUydB1KI4 (subfolders: art-source, audio, reference, exports, migration-notes; all empty so far)
+- Figma: https://www.figma.com/design/f3MS0thjf75GeMqRMKZ0Cu (30 images: 3 characters, 4 enemies/boss, 12 environment, 7 UI/props, 4 concept art; every frame labelled rights UNKNOWN)
+- Google Drive: https://drive.google.com/drive/folders/1BT7VhxhwnrLwtz9gfx-m_3lCUydB1KI4 (subfolders: art-source, audio, reference, exports, migration-notes; only `reference` holds files so far: the 4 concept-art PNGs)
