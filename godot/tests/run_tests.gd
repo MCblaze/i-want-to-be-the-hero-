@@ -14,6 +14,8 @@ func _init() -> void:
 	var manifest: Dictionary = _load_json("res://assets/animations/manifest.json")
 	_test_manifest(manifest)
 	_test_anim_timing(manifest)
+	_test_sfx()
+	_test_sim_basics(manifest)
 	var dir := DirAccess.open(GOLDEN_DIR)
 	var names: Array = []
 	for f in dir.get_files():
@@ -152,3 +154,33 @@ func _apply_op(sim: GameSim, op: Dictionary) -> void:
 			if field == "health":
 				v = int(v)
 			target.set(field, v)
+
+
+func _test_sfx() -> void:
+	for type in ["square", "sawtooth", "triangle", "sine"]:
+		var w := Sfx.synth(310.0, 620.0, 0.1, type, 0.035)
+		var peak := 0
+		for i in range(0, w.data.size(), 2):
+			peak = maxi(peak, absi(w.data.decode_s16(i)))
+		_check(w.data.size() == int(0.1 * Sfx.RATE) * 2, "sfx %s length" % type)
+		_check(peak > 100 and peak <= int(0.035 * 32767.0) + 1, "sfx %s peak %d within volume envelope" % [type, peak])
+
+
+func _test_sim_basics(manifest: Dictionary) -> void:
+	var sim := GameSim.new(manifest)
+	_check(sim.state == "title" and sim.enemies.size() == 5 and sim.platforms.size() == 16 and sim.hazards.size() == 5, "initial world")
+	sim.start_game()
+	for i in 120:
+		sim.update(1.0 / 60.0, {})
+	_check(sim.player.grounded and absf(sim.player.y - (620.0 - 62.0)) < 0.01, "player lands on the ground and stays")
+	sim.paused = true
+	var x0 := sim.player.x
+	sim.update(1.0 / 60.0, {"right": true})
+	_check(sim.player.x == x0, "paused sim does not advance")
+	sim.paused = false
+	sim.defeat_boss()
+	for i in 120:
+		sim.update(1.0 / 60.0, {})
+	_check(sim.state == "won" and sim.result_ready, "victory delay ends and result becomes ready")
+	sim.start_game()
+	_check(sim.state == "playing" and not sim.result_ready and sim.boss.alive and sim.player.health == 5, "restart resets the run")

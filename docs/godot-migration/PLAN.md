@@ -13,7 +13,7 @@ Goal: a clean Godot 4 project at feature parity, ready for the gameplay revamp. 
 1. Workspace: branch `feat/godot-migration`, worktree `../iwtbth-godot`. Godot project under `godot/`.
 2. Docs and storage: Notion page, Figma art library, Google Drive folder. Each created only after confirmation.
 3. Tool review, two time-boxed blocks (art pipeline before the port, engine add-ons during it). Source list: the Drive research folder. Nothing is installed from an unread README; adopted tools are pinned and licence-checked.
-4. Port in slices: skeleton and input, player controller, animations (56 poses), level and checkpoint, Thornling, boss, audio, parity check.
+4. (Mechanics port done 2026-12-13, see PARITY.md and godot/README.md; Unity-only content and touch controls remain.) Port in slices: skeleton and input, player controller, animations (56 poses), level and checkpoint, Thornling, boss, audio, parity check.
 
 ## Rules
 - Unity and web trees stay as read-only reference until parity, then are archived, not deleted.
