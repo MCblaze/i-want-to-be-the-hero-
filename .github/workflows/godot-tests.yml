@@ -2,7 +2,7 @@ name: godot-tests
 
 on:
   pull_request:
-    paths: ['godot/**', 'web/game.js', 'web/animations.js', 'tools/gen-parity-trace.cjs', '.github/workflows/godot-tests.yml']
+    paths: ['godot/**', 'web/game.js', 'web/animations.js', 'tools/gen-parity-trace.cjs', 'tools/gen-level.cjs', '.github/workflows/godot-tests.yml']
   workflow_dispatch:
 
 permissions:
@@ -42,6 +42,16 @@ jobs:
         run: |
           "$GODOT_BIN" --headless --path godot --script res://tests/run_tests.gd | tee test.log
           grep -q 'RESULT: .* 0 failures' test.log
+
+      - name: Level JSON matches its generator (and the generator's static checks pass)
+        run: |
+          node tools/gen-level.cjs
+          git diff --exit-code -- godot/levels
+
+      - name: Playtest bot completes the level
+        run: |
+          "$GODOT_BIN" --headless --path godot --script res://tools/level_bot.gd -- --max-min=25 --quiet | tee bot.log
+          grep -q 'BOT RESULT: WON' bot.log
 
   web-golden-traces:
     # Guards the golden traces: regenerate from the real web build and fail if they differ.
