@@ -72,6 +72,7 @@ var arena_min: float = 4110.0
 var arena_max: float = 5010.0
 var gate: Box = null
 var zones: Array = []
+var spring_hold: float = 0.0  # a spring bounce is not cut short when the jump key is let go (the parent cuts rising jumps)
 
 
 func _init(manifest: Dictionary, lvl: Dictionary = {}) -> void:
@@ -134,6 +135,7 @@ func reset_game() -> void:
 	deaths = 0
 	seeds_collected = 0
 	cp_index = -1
+	spring_hold = 0.0
 	bridge_t0.clear()
 	shots.clear()
 	gate = null
@@ -274,6 +276,10 @@ func update(dt: float, inp: Dictionary) -> void:
 		return
 	level_time += dt
 	_step_platforms(dt)
+	if spring_hold > 0.0:
+		inp = inp.duplicate()
+		inp["jump"] = true
+		spring_hold -= dt
 	super.update(dt, inp)
 	if state != "playing":
 		return
@@ -356,6 +362,7 @@ func _springs(dt: float) -> void:
 			p.grounded = false
 			p.coyote = 0.0
 			sp.squash = 0.25
+			spring_hold = 0.5
 			_burst(sp.x + sp.w / 2.0, sp.y, "#9ebc55", 6)
 			_sound(260.0, 0.16, "sine", 0.045, 760.0)
 
@@ -558,7 +565,7 @@ func save_state() -> Dictionary:
 			p.attack_cooldown, p.attack_hits.duplicate(), p.dash_timer, p.dash_cooldown, p.has_spark, p.checkpoint_x,
 			p.checkpoint_y, p.defeated, p.hurt_timer, p.land_timer],
 		"e": [], "x": [], "pl": [], "sh": [], "sd": [], "cp": cp_index, "bt": bridge_t0.duplicate(),
-		"s": [state, elapsed, level_time, boss_awake, victory_delay, spark_collected, deaths, seeds_collected, shake, flash],
+		"s": [state, elapsed, level_time, boss_awake, victory_delay, spark_collected, deaths, seeds_collected, shake, flash, spring_hold],
 		"b": [boss.x, boss.y, boss.vx, boss.health, boss.alive, boss.hurt, boss.state, boss.timer, boss.dir, boss.death_time],
 		"g": gate != null, "cps": []}
 	for e in enemies:
@@ -585,7 +592,7 @@ func load_state(d: Dictionary) -> void:
 	p.checkpoint_x = a[16]; p.checkpoint_y = a[17]; p.defeated = a[18]; p.hurt_timer = a[19]; p.land_timer = a[20]
 	var s: Array = d["s"]
 	state = s[0]; elapsed = s[1]; level_time = s[2]; boss_awake = s[3]; victory_delay = s[4]; spark_collected = s[5]
-	deaths = s[6]; seeds_collected = s[7]; shake = s[8]; flash = s[9]
+	deaths = s[6]; seeds_collected = s[7]; shake = s[8]; flash = s[9]; spring_hold = s[10]
 	cp_index = d["cp"]
 	bridge_t0 = (d["bt"] as Dictionary).duplicate()
 	var b: Array = d["b"]

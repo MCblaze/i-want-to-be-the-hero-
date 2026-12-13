@@ -7,6 +7,10 @@ const H := 720.0
 const STORY := "The Hero Spark is waiting in the Sunleaf Ruins. Find it, master its power, and prove your courage to the ancient Mossback Guardian."
 
 var sim: GameSim
+var lsim: LevelSim  # same object as sim when the revamped level is loaded, else null
+var lr: LevelRenderer
+var legacy := false  # `-- --legacy` plays the original 5100 px parity level
+var level_path := "res://levels/sunleaf_1.json"
 var sfx: Sfx
 var touch: TouchControls
 var manifest: Dictionary
@@ -41,7 +45,15 @@ func _ready() -> void:
 	for i in 70:
 		motes.append({"x": float((i * 283) % int(GameSim.WORLD_WIDTH)), "y": 100.0 + float((i * 97) % 450),
 			"phase": i * 0.71, "size": 1 + (i % 3)})
-	sim = GameSim.new(manifest)
+	for a in OS.get_cmdline_user_args():
+		if a == "--legacy":
+			legacy = true
+	if legacy:
+		sim = GameSim.new(manifest)
+	else:
+		lsim = LevelSim.new(manifest, JSON.parse_string(FileAccess.get_file_as_string(level_path)))
+		sim = lsim
+		lr = LevelRenderer.new(bg, glow_tex)
 	sfx = Sfx.new()
 	add_child(sfx)
 	sim.rng.randomize()
@@ -92,6 +104,7 @@ func _handle_cli() -> void:
 	var shot := ""
 	var want := "title"
 	var frames := 30
+	var at_x := -1.0
 	for a in args:
 		if a.begins_with("--screenshot="):
 			shot = a.substr(13)
@@ -99,6 +112,8 @@ func _handle_cli() -> void:
 			want = a.substr(14)
 		elif a.begins_with("--frames="):
 			frames = int(a.substr(9))
+		elif a.begins_with("--at="):  # screenshot aid (level mode): start at this world x
+			at_x = float(a.substr(5))
 		elif a == "--touch":
 			touch.force_visible = true  # show the on-screen controls on a desktop
 		elif a.begins_with("--touch-hold="):  # screenshot aid: draw these buttons as pressed
@@ -116,7 +131,17 @@ func _handle_cli() -> void:
 			sim.player.y = 540.0
 		if want == "spark":
 			sim.player.x = 2900.0
+	if lsim != null and at_x >= 0.0:
+		sim.start_game()
+		if at_x > 25.0 * 1280.0:
+			sim.collect_spark()
+		sim.player.x = at_x
+		sim.player.y = 540.0
+		sim.player.checkpoint_x = at_x
+		sim.camera_x = maxf(0.0, at_x - 400.0)
 	for i in frames:
+		if lsim != null:
+			lr.update(lsim, 1.0 / 60.0)
 		sim.update(1.0 / 60.0, {"right": want == "spark" or i % 40 < 20, "jump": i % 50 < 10, "jump_pressed": i % 50 == 0,
 			"attack_pressed": i % 25 == 0})
 	if want == "won":
@@ -168,6 +193,8 @@ func _physics_process(_delta: float) -> void:
 		"attack_pressed": Input.is_action_just_pressed("attack"),
 		"dash_pressed": Input.is_action_just_pressed("dash")}
 	sim.update(1.0 / 60.0, inp)
+	if lsim != null:
+		lr.update(lsim, 1.0 / 60.0)
 	_drain_sound()
 
 
@@ -188,17 +215,31 @@ func _draw() -> void:
 		return
 	shake_offset = Vector2((randf() - 0.5) * 14.0, (randf() - 0.5) * 10.0) if sim.shake > 0.0 else Vector2.ZERO
 	_tx(Vector2.ZERO)
-	_draw_background()
-	_draw_motes()
-	_draw_platforms()
-	_draw_hazards()
-	_draw_checkpoint()
-	_draw_spark()
-	_draw_entities()
-	_draw_particles()
+	if lsim != null:
+		lr.draw_background(self, lsim)
+		lr.draw_motes(self, lsim)
+		lr.draw_terrain(self, lsim)
+		lr.draw_hazards(self, lsim)
+		lr.draw_props(self, lsim)
+		_draw_spark()
+		lr.draw_extras(self, lsim)
+		_draw_entities()
+		_draw_particles()
+		lr.draw_foreground(self, lsim)
+	else:
+		_draw_background()
+		_draw_motes()
+		_draw_platforms()
+		_draw_hazards()
+		_draw_checkpoint()
+		_draw_spark()
+		_draw_entities()
+		_draw_particles()
 	draw_set_transform_matrix(Transform2D.IDENTITY)
 	if sim.state == "playing":
 		_draw_hud()
+		if lsim != null:
+			lr.draw_hud(self, lsim)
 	if sim.flash > 0.0:
 		draw_rect(Rect2(0, 0, W, H), Color(1, 0.945, 0.698, minf(0.65, sim.flash)))
 	if sim.state == "title":

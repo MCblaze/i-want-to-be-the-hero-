@@ -90,13 +90,13 @@ func draw_background(c: CanvasItem, sim: LevelSim) -> void:
 		if x > W or x + p["w"] < 0.0:
 			continue
 		c.draw_colored_polygon(PackedVector2Array([Vector2(x, 470), Vector2(x + p["w"] * 0.5, 470 - p["h"]), Vector2(x + p["w"], 470)]),
-			Color(0.12, 0.30, 0.31, 0.45).lerp(Color(g.r, g.g, g.b, 0.45), 0.25))
+			Color(0.12, 0.30, 0.31, 0.18).lerp(Color(g.r, g.g, g.b, 0.18), 0.25))
 	for r in ruins:
 		var x2: float = r["x"] - cam * 0.22
 		x2 = fposmod(x2, 70 * 470.0) - 300.0
 		if x2 > W or x2 + r["w"] < 0.0:
 			continue
-		var col := Color(0.07, 0.21, 0.20, 0.62).lerp(Color(g.r, g.g, g.b, 0.62), 0.25)
+		var col := Color(0.07, 0.21, 0.20, 0.16).lerp(Color(g.r, g.g, g.b, 0.16), 0.25)
 		c.draw_rect(Rect2(x2, 560 - r["h"], r["w"], r["h"] + 80), col)
 		if r["arch"]:
 			c.draw_circle(Vector2(x2 + r["w"] * 0.5, 600), r["w"] * 0.25, Color(0.03, 0.12, 0.12, 0.75))
@@ -112,10 +112,8 @@ func draw_background(c: CanvasItem, sim: LevelSim) -> void:
 		if x3 > W or x3 + tr["w"] + 120.0 < 0.0:
 			continue
 		var top: float = 640.0 - tr["h"]
-		var col2 := Color(0.04, 0.16, 0.13, 0.82).lerp(Color(g.r, g.g, g.b, 0.82), 0.2)
-		c.draw_rect(Rect2(x3, top, tr["w"], tr["h"]), col2)
-		for k in 3:
-			c.draw_circle(Vector2(x3 + tr["w"] * 0.5 + (k - 1) * 46.0, top + 10.0 - k % 2 * 22.0), 62.0 - k * 6.0, col2.lightened(0.04 * k))
+		var col2 := Color(0.04, 0.16, 0.13, 0.34).lerp(Color(g.r, g.g, g.b, 0.34), 0.2)
+		c.draw_rect(Rect2(x3, top, tr["w"] * 0.6, tr["h"]), col2)  # thin trunks only; the canopy is the foreground foliage
 	# mist band
 	for i in 5:
 		var my := 470.0 + i * 38.0
@@ -170,7 +168,7 @@ func _stone(c: CanvasItem, x: float, y: float, w: float, h: float, moss: bool) -
 		var by := y + 14.0
 		while by < y + h:
 			c.draw_rect(Rect2(x, by, w, 1.5), Color(0.02, 0.09, 0.08, 0.35))
-			var bx := x + (fmod(by, 56.0) < 28.0 as float) * 0.0 + 22.0 + fmod(by * 3.1, 40.0)
+			var bx := x + 22.0 + fmod(by * 3.1, 40.0)
 			while bx < x + w:
 				c.draw_rect(Rect2(bx, by, 1.5, 28.0), Color(0.02, 0.09, 0.08, 0.30))
 				bx += 62.0
@@ -307,6 +305,49 @@ func draw_props(c: CanvasItem, sim: LevelSim) -> void:
 		var x4: float = sh.x - sim.camera_x
 		c.draw_circle(Vector2(x4 + 8.0, sh.y + 8.0), 8.0, Color("8a3a6a"))
 		c.draw_circle(Vector2(x4 + 8.0, sh.y + 8.0), 4.0, Color("f0a0d0"))
+
+
+## The three new enemies, drawn from primitives (the approved sprites are only for the originals).
+func draw_extras(c: CanvasItem, sim: LevelSim) -> void:
+	var t := sim.level_time
+	for ee in sim.extras:
+		var e: LevelSim.Extra = ee
+		if not e.alive and e.death_time >= 0.6:
+			continue
+		var x := e.x - sim.camera_x
+		if x > W + 80.0 or x < -120.0:
+			continue
+		var a := 1.0 if e.alive else clampf((0.6 - e.death_time) / 0.3, 0.0, 1.0)
+		var flash := 0.5 if e.hurt > 0.0 else 0.0
+		var cx := x + e.w / 2.0
+		match e.t:
+			"spitter":
+				var body := Color("5a3a6e").lerp(Color.WHITE, flash)
+				c.draw_rect(Rect2(x + 8.0, e.y + 26.0, 30.0, 26.0), Color(body, a))
+				c.draw_circle(Vector2(cx, e.y + 24.0), 20.0, Color(body, a))
+				var mouth := Vector2(cx + e.dir * 18.0, e.y + 22.0)
+				c.draw_circle(mouth, 7.0 + (5.0 if e.telegraph else 0.0), Color(0.95, 0.55, 0.85, a))
+				if e.telegraph:
+					c.draw_texture_rect(glow, Rect2(mouth.x - 28.0, mouth.y - 28.0, 56.0, 56.0), false, Color(1.0, 0.6, 0.9, 0.8))
+				c.draw_circle(Vector2(cx - e.dir * 4.0, e.y + 14.0), 3.0, Color(1, 1, 0.8, a))
+			"diver":
+				if e.state == "hang" or e.state == "rise":
+					c.draw_line(Vector2(cx, 0.0), Vector2(cx, e.y + 6.0), Color(0.78, 0.85, 0.7, 0.5), 2.0)
+				var wob := sin(t * 8.0) * 3.0 if e.state == "tell" else 0.0
+				var body2 := Color("2f6b57").lerp(Color.WHITE, flash)
+				c.draw_circle(Vector2(cx + wob, e.y + 28.0), 22.0, Color(body2, a))
+				c.draw_colored_polygon(PackedVector2Array([Vector2(cx - 14.0 + wob, e.y + 42.0), Vector2(cx + wob, e.y + 62.0), Vector2(cx + 14.0 + wob, e.y + 42.0)]), Color(0.9, 0.85, 0.7, a))
+				var eye := Color(1.0, 0.4, 0.3, a) if e.state == "tell" or e.state == "drop" else Color(1, 1, 0.8, a)
+				c.draw_circle(Vector2(cx - 7.0 + wob, e.y + 24.0), 4.0, eye)
+				c.draw_circle(Vector2(cx + 7.0 + wob, e.y + 24.0), 4.0, eye)
+			"pup":
+				var body3 := Color("6d7a4a").lerp(Color.WHITE, flash)
+				c.draw_rect(Rect2(x + 4.0, e.y + 16.0, 38.0, 36.0), Color(body3, a))
+				c.draw_circle(Vector2(cx, e.y + 16.0), 19.0, Color(body3, a))
+				var sx := cx + e.dir * 22.0
+				c.draw_rect(Rect2(sx - 6.0, e.y + 8.0, 12.0, 40.0), Color(0.72, 0.78, 0.66, a))  # the shield blocks frontal hits
+				c.draw_rect(Rect2(sx - 6.0, e.y + 8.0, 12.0, 40.0), Color(0.2, 0.3, 0.2, a), false, 2.0)
+				c.draw_circle(Vector2(cx - e.dir * 6.0, e.y + 12.0), 3.0, Color(1, 1, 0.8, a))
 
 
 func draw_foreground(c: CanvasItem, sim: LevelSim) -> void:

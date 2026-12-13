@@ -18,6 +18,7 @@ func _init() -> void:
 	_test_sim_basics(manifest)
 	_test_touch(manifest)
 	_test_viewer()
+	_test_level(manifest)
 	var dir := DirAccess.open(GOLDEN_DIR)
 	var names: Array = []
 	for f in dir.get_files():
@@ -315,3 +316,99 @@ func _test_viewer() -> void:
 		v.step(0.05)
 	_check(atk.time < atk.duration(), "viewer: finished action clip restarts after the rest")
 	v.free()
+
+
+# ---------------------------------------------------------------- revamped level (LevelSim)
+
+func _level_sim(manifest: Dictionary) -> LevelSim:
+	var s := LevelSim.new(manifest, _load_json("res://levels/sunleaf_1.json"))
+	s.start_game()
+	s.enemies.clear()
+	s.extras.clear()
+	return s
+
+
+func _first(s: LevelSim, kind: String) -> LevelSim.LPlat:
+	for p in s.lplats:
+		if p.kind == kind:
+			return p
+	return null
+
+
+func _put_on(s: LevelSim, pl: LevelSim.LPlat) -> void:
+	s.player.x = pl.x + pl.w / 2.0 - s.player.w / 2.0
+	s.player.y = pl.y - s.player.h
+	s.player.vy = 0.0
+	s.player.vx = 0.0
+
+
+func _test_level(manifest: Dictionary) -> void:
+	var plain := LevelSim.new(manifest)
+	_check(plain.world_width == GameSim.WORLD_WIDTH and plain.platforms.size() == 16, "level: an empty LevelSim is the original level")
+	var s := _level_sim(manifest)
+	_check(s.world_width == 47360.0 and s.zones.size() == 6, "level: 37 rooms, 6 zones")
+	_check(s.seeds.size() == 11 and s.checkpoints.size() >= 15, "level: seeds and checkpoints loaded")
+	# moving platform carries its rider
+	var mv := _first(s, "moving")
+	_put_on(s, mv)
+	var px0 := s.player.x
+	var bx0 := mv.x
+	var by0 := mv.y
+	for i in 30:
+		s.update(1.0 / 60.0, {})
+	var moved := absf(mv.x - bx0) + absf(mv.y - by0)
+	_check(moved > 1.0 and s.player.grounded, "level: the moving platform moves (%.1f px) and the player stays on it" % moved)
+	if mv.ax == "x":
+		_check(absf((s.player.x - px0) - (mv.x - bx0)) < 6.0, "level: a rider is carried sideways with the platform")
+	else:
+		_check(s.player.grounded and absf(s.player.y + s.player.h - mv.y) < 4.0, "level: a rider is carried up and down with the platform")
+	# crumbling platform falls after about half a second and returns
+	var s2 := _level_sim(manifest)
+	var cr := _first(s2, "crumble")
+	_put_on(s2, cr)
+	for i in 20:
+		s2.update(1.0 / 60.0, {})
+	_check(cr.in_world, "level: a crumble platform still holds the player at 0.33 s")
+	for i in 30:
+		s2.update(1.0 / 60.0, {})
+	_check(not cr.in_world, "level: a crumble platform has fallen by about 0.8 s")
+	s2.player.x = cr.x + 600.0  # step away so it is free to return
+	for i in int(LevelSim.CRUMBLE_RETURN * 60.0) + 30:
+		s2.update(1.0 / 60.0, {})
+	_check(cr.in_world and cr.state == "idle", "level: a crumble platform returns after a few seconds")
+	# spring launches the player higher than a jump
+	var s3 := _level_sim(manifest)
+	var sp: LevelSim.Spring = s3.springs[0]
+	s3.player.x = sp.x + sp.w / 2.0 - s3.player.w / 2.0
+	s3.player.y = sp.y - s3.player.h - 2.0
+	s3.player.vy = 200.0
+	var top := s3.player.y
+	for i in 60:
+		s3.update(1.0 / 60.0, {})
+		top = minf(top, s3.player.y)
+	_check(sp.y - s3.player.h - top > 200.0, "level: a spring rises more than 200 px even with the jump key released (a full jump is 137)")
+	# one-way ledge: pass up through it, land on it from above
+	var s4 := _level_sim(manifest)
+	var ow := _first(s4, "oneway")
+	s4.player.x = ow.x + ow.w / 2.0 - s4.player.w / 2.0
+	s4.player.y = ow.y + 20.0
+	s4.player.vy = -600.0
+	s4.update(1.0 / 60.0, {})
+	_check(s4.player.y < ow.y + 20.0, "level: a one-way ledge lets the player jump up through it")
+	_put_on(s4, ow)
+	for i in 20:
+		s4.update(1.0 / 60.0, {})
+	_check(s4.player.grounded and absf(s4.player.y + s4.player.h - ow.y) < 2.0, "level: a one-way ledge holds the player who lands from above")
+	# save/load round trip is exact (the playtest bot depends on it)
+	var s5 := _level_sim(manifest)
+	for i in 120:
+		s5.update(1.0 / 60.0, {"right": true, "jump": i % 40 < 12, "jump_pressed": i % 40 == 0})
+	var snap := s5.save_state()
+	var x_a := 0.0
+	for i in 90:
+		s5.update(1.0 / 60.0, {"right": true})
+	x_a = s5.player.x
+	s5.load_state(snap)
+	for i in 90:
+		s5.update(1.0 / 60.0, {"right": true})
+	_check(s5.player.x == x_a, "level: save_state/load_state replays identically")
