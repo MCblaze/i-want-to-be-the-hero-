@@ -27,6 +27,6 @@ Goal: a clean Godot 4 project at feature parity, ready for the gameplay revamp. 
 - Where `docs/concept-art` (42 MB) lives: Figma, Drive, or both.
 
 ## Links (filled in as created)
-- Notion: PENDING
-- Figma: PENDING
-- Google Drive: PENDING
+- Notion: https://app.notion.com/p/435a2b7d211481fb9294e72eaf03e9fa (private draft)
+- Figma: PENDING (needs the Creative Director to sign in to the Figma connector)
+- Google Drive: https://drive.google.com/drive/folders/1BT7VhxhwnrLwtz9gfx-m_3lCUydB1KI4 (subfolders: art-source, audio, reference, exports, migration-notes; all empty so far)
