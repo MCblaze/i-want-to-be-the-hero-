@@ -1,0 +1,25 @@
+{
+  "cell": [
+    96,
+    96
+  ],
+  "columns": 2,
+  "fps": 0,
+  "frames": [
+    {
+      "clip": "hang",
+      "name": "hang"
+    },
+    {
+      "clip": "dive",
+      "name": "dive"
+    }
+  ],
+  "loop": false,
+  "pivot": [
+    48,
+    0
+  ],
+  "provenance": "authored procedurally by a Claude worker, no external source; rights UNKNOWN",
+  "rows": 1
+}
