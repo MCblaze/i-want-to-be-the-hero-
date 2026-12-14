@@ -27,6 +27,8 @@ var _wt := 0.0    # sim time for wind, never wall-clock
 var zone_sting := false  # set when a new zone starts; main plays the sting and clears it
 var _last_zone := ""
 var _last_cp := -1
+var _last_beans := 0
+var _last_hearts := 0
 var pix := false          # draft pixel-art sheets on (`-- --pixel`, F9); off keeps the original vector art
 var S := {}               # sheet id -> TileSheet
 
@@ -53,7 +55,9 @@ func enable_pixel_art(on: bool) -> void:
 		return
 	for e in [["terrain", "ground_lip"], ["terrain", "grass_sway"], ["terrain", "earth"], ["terrain", "ledge"], ["terrain", "crumble"],
 			["terrain", "bridge"], ["terrain", "rune_platform"], ["terrain", "oneway"], ["props", "lantern"], ["props", "marshmallow"],
-			["props", "hero_seed"], ["props", "thorn_crystals"], ["hud", "heart"], ["hud", "seed_icon"], ["hud", "frame"]]:
+			["props", "hero_seed"], ["props", "thorn_crystals"], ["hud", "heart"], ["hud", "seed_icon"], ["hud", "frame"],
+			# optional round-2 sheets: absent files simply keep the vector art
+			["props", "dream_orb"], ["props", "heartbloom"], ["props", "sky_bean"], ["props", "spring_pool"], ["props", "beanstalk"], ["props", "keeper"]]:
 		var sh := TileSheet.load_sheet(e[0], e[1])
 		if sh.ok:
 			S[e[1]] = sh
@@ -77,6 +81,16 @@ func update(sim: LevelSim, dt: float) -> void:
 			toast = "Checkpoint"
 			toast_t = 0.0
 		_last_cp = sim.cp_index
+	if sim.beans_collected != _last_beans:
+		if sim.beans_collected > _last_beans:
+			toast = "Sky bean %d / %d" % [sim.beans_collected, LevelSim.BEANS_NEEDED]
+			toast_t = 0.0
+		_last_beans = sim.beans_collected
+	if sim.hearts_collected != _last_hearts:
+		if sim.hearts_collected > _last_hearts:
+			toast = "Heartbloom: +1 heart"
+			toast_t = 0.0
+		_last_hearts = sim.hearts_collected
 
 
 ## Colour overlay for the camera centre, blended between neighbouring zones.
@@ -141,6 +155,7 @@ func draw_terrain(c: CanvasItem, sim: LevelSim) -> void:
 	_cam = roundf(sim.camera_x)
 	var t := sim.level_time
 	_wt = t
+	_stalk_stem(c, sim)
 	for p in sim.lplats:
 		var kind: String = p.kind
 		if not p.in_world and kind != "crumble" and kind != "bridge":
@@ -156,6 +171,8 @@ func draw_terrain(c: CanvasItem, sim: LevelSim) -> void:
 			"moving": _slab(c, x, p.y, p.w, p.h, t)
 			"crumble": _crumble(c, x, p, t)
 			"bridge": _bridge(c, x, p, t)
+			"cloud": _cloud(c, x, p, t)
+			"leaf": _leaf_plat(c, x, p, sim)
 	if sim.gate != null:
 		_vines(c, _x(sim, sim.gate.x), sim.gate.w, t)
 
@@ -450,7 +467,7 @@ func draw_props(c: CanvasItem, sim: LevelSim) -> void:
 		var x2: float = float(cp["x"]) - sim.camera_x
 		if x2 > W + 60.0 or x2 < -80.0:
 			continue
-		_lantern(c, x2, 620.0, bool(cp["lit"]), t, i)
+		_orb(c, x2, float(cp["y"]) + 10.0, bool(cp["lit"]), t, i, float(cp["orb_burst_t"]))
 	for sd in sim.seeds:
 		if sd.taken:
 			continue
@@ -469,6 +486,7 @@ func draw_props(c: CanvasItem, sim: LevelSim) -> void:
 		var x4: float = sh.x - sim.camera_x
 		c.draw_circle(Vector2(x4 + 8.0, sh.y + 8.0), 8.0, Color("8a3a6a"))
 		c.draw_circle(Vector2(x4 + 8.0, sh.y + 8.0), 4.0, Color("f0a0d0"))
+	_draw_round2(c, sim)
 
 
 ## The three new enemies, drawn from primitives (the approved sprites are only for the originals).
@@ -514,33 +532,341 @@ func _marshmallow(c: CanvasItem, cx: float, base_y: float, sq: float, t: float) 
 			c.draw_circle(Vector2(cx + cos(ang) * r * 1.4, base_y - 20.0 + sin(ang) * r), 3.0 * sq + 1.0, Color(1, 0.95, 0.7, sq))
 
 
-## Checkpoint: a stone post with a hanging lantern; the flame wakes with a burst when it is lit.
-func _lantern(c: CanvasItem, x: float, y: float, lit: bool, t: float, idx: int) -> void:
-	if _has("lantern"):
-		var ls: TileSheet = S["lantern"]
+## Checkpoint: a floating dream orb with a cloud swirl inside. Dim and pearly until touched, then warm gold; touching it plays a ~0.5 s burst.
+## (cx, cy) is the orb centre. Sheet "dream_orb" (cell 64x64, 6 columns: row 0 idle, row 1 lit, row 2 burst; pivot 32,32) is used when it loads.
+func _orb(c: CanvasItem, cx: float, cy: float, lit: bool, t: float, idx: int, burst_t: float) -> void:
+	var bob := sin(t * 1.9 + idx * 1.3) * 5.0
+	var y := roundf(cy + bob)
+	var burst := clampf(1.0 - burst_t / LevelSim.ORB_BURST, 0.0, 1.0) if burst_t > 0.0 else -1.0
+	if _has("dream_orb"):
+		var os: TileSheet = S["dream_orb"]
 		if lit:
-			c.draw_texture_rect(glow, Rect2(x + 2.0 - 90.0, y - 56.0 - 90.0, 180.0, 180.0), false, Color(1.0, 0.78, 0.35, 0.40 + 0.1 * sin(t * 9.0 + idx)))
-		ls.draw_at(c, ls.anim_index(t + idx * 0.13, 1, 4) if lit else 0, x, y)
+			c.draw_texture_rect(glow, Rect2(cx - 90.0, y - 90.0, 180.0, 180.0), false, Color(1.0, 0.78, 0.35, 0.40 + 0.1 * sin(t * 6.0 + idx)))
+		var row := 0
+		var f := int(floor(t * maxf(os.fps, 8.0) + idx)) % 6
+		if burst >= 0.0:
+			row = 2
+			f = mini(5, int(burst * 6.0))
+		elif lit:
+			row = 1
+		os.draw_at(c, row * 6 + f, cx, y)
 		return
-	c.draw_rect(Rect2(x - 5.0, y - 92.0, 10.0, 92.0), Color("3a4a3c"))
-	c.draw_rect(Rect2(x - 12.0, y - 8.0, 24.0, 8.0), Color("2b3a2e"))
-	c.draw_line(Vector2(x, y - 92.0), Vector2(x + 26.0, y - 92.0), Color("3a4a3c"), 5.0)
-	c.draw_line(Vector2(x + 26.0, y - 92.0), Vector2(x + 26.0, y - 76.0), Color("c9b27a"), 2.0)
-	var lx := x + 26.0
-	var ly := y - 56.0
-	var sway := sin(t * 1.4 + idx) * 2.0
-	c.draw_rect(Rect2(lx - 10.0 + sway, ly - 18.0, 20.0, 34.0), Color("5a452c"))
+	var warm := Color(1.0, 0.80, 0.38) if lit else Color(0.68, 0.80, 0.96)
+	var core := Color(1.0, 0.96, 0.78) if lit else Color(0.90, 0.95, 1.0)
+	var pulse := 0.5 + 0.5 * sin(t * (6.0 if lit else 2.4) + idx)
+	c.draw_texture_rect(glow, Rect2(cx - 78.0, y - 78.0, 156.0, 156.0), false, Color(warm.r, warm.g, warm.b, (0.55 if lit else 0.28) + 0.12 * pulse))
+	c.draw_circle(Vector2(cx, y), 21.0, Color(warm.r, warm.g, warm.b, 0.55))
+	c.draw_circle(Vector2(cx, y), 17.0, Color(core.r, core.g, core.b, 0.80))
+	for k in 3:  # a cloud swirl: three puffs orbiting inside the orb
+		var a := t * (1.3 if lit else 0.8) + k * TAU / 3.0 + idx
+		var r := 8.0 + 2.0 * sin(t * 2.0 + k)
+		var pc := Vector2(cx + cos(a) * r, y + sin(a) * r * 0.7)
+		c.draw_circle(pc, 6.0, Color(1, 1, 1, 0.70))
+		c.draw_circle(pc + Vector2(4.0, 1.0), 4.5, Color(1, 1, 1, 0.55))
+	c.draw_arc(Vector2(cx, y), 14.0, t * 2.0, t * 2.0 + 3.6, 16, Color(warm.r, warm.g, warm.b, 0.9), 2.0)
+	c.draw_circle(Vector2(cx - 7.0, y - 8.0), 4.0, Color(1, 1, 1, 0.85))
 	if lit:
-		var f := 0.75 + 0.25 * sin(t * 9.0 + idx)
-		c.draw_texture_rect(glow, Rect2(lx - 90.0, ly - 90.0, 180.0, 180.0), false, Color(1.0, 0.78, 0.35, 0.55 * f))
-		c.draw_rect(Rect2(lx - 7.0 + sway, ly - 14.0, 14.0, 26.0), Color("ffe08a"))
-		c.draw_colored_polygon(PackedVector2Array([Vector2(lx - 6.0 + sway, ly + 4.0), Vector2(lx + sway, ly - 22.0 * f), Vector2(lx + 6.0 + sway, ly + 4.0)]), Color("fff6c8"))
 		for k in 3:
-			var ph := fposmod(t * 0.6 + k * 0.33, 1.0)
-			c.draw_circle(Vector2(lx + sin(ph * 6.0 + k) * 10.0, ly - 20.0 - ph * 50.0), 2.0, Color(1.0, 0.9, 0.5, 1.0 - ph))
+			var ph := fposmod(t * 0.7 + k * 0.33 + idx * 0.1, 1.0)
+			c.draw_circle(Vector2(cx + sin(ph * 6.0 + k * 2.0) * 14.0, y - 22.0 - ph * 46.0), 2.2, Color(1.0, 0.92, 0.55, 1.0 - ph))
+	if burst >= 0.0:
+		var a2 := 1.0 - burst
+		c.draw_circle(Vector2(cx, y), 20.0 + burst * 46.0, Color(1.0, 0.95, 0.7, 0.45 * a2))
+		c.draw_arc(Vector2(cx, y), 24.0 + burst * 80.0, 0.0, TAU, 40, Color(1.0, 0.85, 0.4, a2), 4.0 * a2 + 1.0)
+		for k in 10:
+			var ang := TAU * float(k) / 10.0 + 0.3
+			var d0 := 18.0 + burst * 30.0
+			var d1 := 28.0 + burst * 70.0
+			c.draw_line(Vector2(cx + cos(ang) * d0, y + sin(ang) * d0), Vector2(cx + cos(ang) * d1, y + sin(ang) * d1), Color(1.0, 0.95, 0.7, a2), 3.0)
+
+
+## Sky Skyway cloud platform (one-way): the top edge is the standing surface.
+func _cloud(c: CanvasItem, x: float, p: LevelSim.LPlat, t: float) -> void:
+	var w := p.w
+	c.draw_texture_rect(glow, Rect2(x - 14.0, p.y - 6.0, w + 28.0, 46.0), false, Color(0.80, 0.92, 1.0, 0.22))
+	c.draw_rect(Rect2(x + 8.0, p.y + 8.0, w - 16.0, 10.0), Color(0.78, 0.86, 0.96))
+	var n := maxi(2, int(w / 36.0))
+	for i in n:
+		var u := (float(i) + 0.5) / float(n)
+		var r := 10.0 + float((i * 7 + int(p.x)) % 4)
+		var cx := x + 8.0 + u * (w - 16.0)
+		c.draw_circle(Vector2(cx, p.y + r + 1.0), r, Color(0.97, 0.99, 1.0))
+		c.draw_circle(Vector2(cx + 3.0, p.y + r + 7.0), r * 0.8, Color(0.84, 0.91, 0.98))
+	c.draw_rect(Rect2(x + 6.0, p.y + 2.0, w - 12.0, 8.0), Color(0.99, 1.0, 1.0))
+	var sp := fposmod(t * 0.35 + p.x * 0.01, 1.0)
+	c.draw_circle(Vector2(x + 10.0 + sp * (w - 20.0), p.y + 2.0), 1.6, Color(1.0, 0.95, 0.7, 0.9 * sin(sp * PI)))
+
+
+## A beanstalk leaf (one-way platform) that pops out when its segment has grown.
+func _leaf_plat(c: CanvasItem, x: float, p: LevelSim.LPlat, sim: LevelSim) -> void:
+	if _has("beanstalk"):
+		return  # the tiled stalk sheet draws its own leaves (see _stalk_stem)
+	var sc := clampf((sim.stalk_grow_t - sim.leaf_threshold(p)) / 0.3 + 1.0, 0.0, 1.0)
+	sc = 1.0 - pow(1.0 - sc, 3.0)
+	var dir := -1.0 if p.x + p.w * 0.5 < sim.stalk_x else 1.0
+	var bx := x + p.w + 5.0 if dir < 0.0 else x - 5.0   # the stem centre
+	var pts := PackedVector2Array()
+	for uv in [[0.0, 7.0], [0.35, 0.0], [0.8, 1.0], [1.0, 6.0], [0.78, 13.0], [0.35, 14.0]]:
+		pts.append(Vector2(bx + dir * (uv[0] * (p.w + 5.0)) * sc, p.y + 7.0 + (uv[1] - 7.0) * sc))
+	c.draw_colored_polygon(pts, Color("4f9a4a"))
+	c.draw_polyline(PackedVector2Array([pts[1], pts[2], pts[3]]), Color("b9dc6c"), 2.0)
+	c.draw_line(Vector2(bx, p.y + 7.0), Vector2(bx + dir * (p.w + 2.0) * sc, p.y + 6.0 * sc + 1.0), Color("2f6e34"), 2.0)
+	c.draw_texture_rect(glow, Rect2(x - 8.0, p.y - 10.0, p.w + 16.0, 30.0), false, Color(0.6, 1.0, 0.5, 0.14 * sc))
+
+
+## The stem, growing up from the pool as grow_t advances (drawn under the leaves).
+func _stalk_stem(c: CanvasItem, sim: LevelSim) -> void:
+	if not sim.stalk_planted or sim.leaf_count == 0:
+		return
+	var sx := _x(sim, sim.stalk_x)
+	if sx < -120.0 or sx > W + 120.0:
+		return
+	var top_y := 1e9
+	for l in sim.lplats:
+		if l.kind == "leaf":
+			top_y = minf(top_y, l.y)
+	var base := float(sim.pool["y"])
+	var frac := clampf(sim.stalk_grow_t / LevelSim.GROW_TIME, 0.0, 1.0)
+	var hgt := (base - top_y + 40.0) * (1.0 - pow(1.0 - frac, 2.0))
+	if _has("beanstalk"):
+		var bs: TileSheet = S["beanstalk"]
+		var done := sim.stalk_done()
+		for l in sim.lplats:
+			if l.kind != "leaf" or not l.in_world:
+				continue
+			var stage := 3 if done else clampi(int((sim.stalk_grow_t - sim.leaf_threshold(l)) / 0.3 * 4.0 + 3.0), 0, 3)
+			var fr := 4 + int(floor(_wt * maxf(bs.fps, 6.0) + l.idx)) % 4 if done else stage
+			var flip: bool = l.idx % 2 == 1
+			bs.draw_tl(c, fr, sx - 48.0, l.y - 58.0) if not flip else _draw_flipped(c, bs, fr, sx - 48.0, l.y - 58.0)
+		c.draw_line(Vector2(sx, base), Vector2(sx, base - hgt), Color("3f8a3c"), 8.0)
+		return
+	var pts := PackedVector2Array()
+	var y := base
+	while y > base - hgt:
+		pts.append(Vector2(sx + sin(y * 0.03 + _wt * 1.2) * 2.0 * minf(1.0, (base - y) / 200.0), y))
+		y -= 10.0
+	pts.append(Vector2(sx, base - hgt))
+	if pts.size() >= 2:
+		c.draw_polyline(pts, Color("2f6e34"), 12.0)
+		c.draw_polyline(pts, Color("4f9a4a"), 9.0)
+		var hl := PackedVector2Array()
+		for q in pts:
+			hl.append(q + Vector2(-2.0, 0.0))
+		c.draw_polyline(hl, Color("8fd06a"), 2.5)
+	if frac < 1.0:
+		c.draw_texture_rect(glow, Rect2(sx - 30.0, base - hgt - 30.0, 60.0, 60.0), false, Color(0.7, 1.0, 0.6, 0.6))
+
+
+func _draw_flipped(c: CanvasItem, sh: TileSheet, i: int, x: float, y: float) -> void:
+	c.draw_texture_rect_region(sh.tex, Rect2(roundf(x) + sh.cell.x, roundf(y), -sh.cell.x, sh.cell.y), sh.src(i))
+
+
+## Round-2 props: Spring Pool, Keeper, sky beans, Heartblooms.
+func _draw_round2(c: CanvasItem, sim: LevelSim) -> void:
+	var t := sim.level_time
+	if not sim.pool.is_empty():
+		var px := _x(sim, float(sim.pool["x"]))
+		if px < W + 60.0 and px + float(sim.pool["w"]) > -60.0:
+			_pool(c, px, float(sim.pool["y"]), float(sim.pool["w"]), sim, t)
+	if not sim.npc.is_empty():
+		var nx := _x(sim, float(sim.npc["x"]))
+		if nx > -80.0 and nx < W + 80.0:
+			_keeper(c, nx, float(sim.npc["y"]), sim, t)
+	for b in sim.beans:
+		if b.taken:
+			continue
+		var bx: float = b.x - sim.camera_x
+		if bx > W + 40.0 or bx < -60.0:
+			continue
+		_bean(c, bx + 11.0, b.y + 11.0 + sin(t * 2.2 + b.x) * 4.0, t, b.x)
+	for h in sim.hearts:
+		var hx: float = h.x - sim.camera_x
+		if hx > W + 60.0 or hx < -80.0:
+			continue
+		_heartbloom(c, hx + 18.0, h.y + 40.0, t, h)
+
+
+func _bean(c: CanvasItem, cx: float, cy: float, t: float, seedv: float) -> void:
+	c.draw_texture_rect(glow, Rect2(cx - 34.0, cy - 34.0, 68.0, 68.0), false, Color(0.55, 0.95, 1.0, 0.50))
+	if _has("sky_bean"):
+		var sb: TileSheet = S["sky_bean"]
+		sb.draw_at(c, sb.anim_index(t + seedv * 0.01), cx, roundf(cy))
+		return
+	var ang := sin(t * 1.6 + seedv) * 0.5 + 0.4
+	var spin := absf(cos(t * 2.6 + seedv))  # a slow turn, thin when edge-on
+	var pts := PackedVector2Array()
+	for k in 16:
+		var a := TAU * float(k) / 16.0
+		var rx := 7.0 * (0.35 + 0.65 * spin)
+		var ry := 11.0
+		var px := cos(a) * rx
+		var py := sin(a) * ry + (2.0 * cos(a * 2.0))  # a slight kidney bend
+		pts.append(Vector2(cx + px * cos(ang) - py * sin(ang), cy + px * sin(ang) + py * cos(ang)))
+	c.draw_colored_polygon(pts, Color("3fc0c2"))
+	var hl := PackedVector2Array()
+	for k in 8:
+		var a2 := TAU * float(k) / 8.0
+		hl.append(Vector2(cx - 2.0 + cos(a2) * 2.5 * spin, cy - 4.0 + sin(a2) * 4.0))
+	c.draw_colored_polygon(hl, Color(0.85, 1.0, 1.0, 0.8))
+	c.draw_line(Vector2(cx, cy - 11.0), Vector2(cx + 3.0, cy - 16.0), Color("7bd36a"), 2.0)
+	c.draw_circle(Vector2(cx + 4.0, cy - 16.0), 2.5, Color("a6e68a"))
+
+
+func _heartbloom(c: CanvasItem, cx: float, base_y: float, t: float, h: LevelSim.Heart) -> void:
+	if h.taken:
+		if h.collect_t < 0.6:
+			if _has("heartbloom"):
+				var hb: TileSheet = S["heartbloom"]
+				hb.draw_at(c, 4 + mini(5, int(h.collect_t / 0.6 * 6.0)), cx, base_y)
+			else:  # a heart rising from the bud as it fades
+				var p := h.collect_t / 0.6
+				_heart(c, Vector2(cx, base_y - 28.0 - p * 44.0), 14.0 * (1.0 + p * 0.5), true, 1.0 - p)
+				c.draw_arc(Vector2(cx, base_y - 26.0), 12.0 + p * 50.0, 0.0, TAU, 32, Color(1.0, 0.8, 0.85, 1.0 - p), 3.0)
+		return
+	c.draw_texture_rect(glow, Rect2(cx - 50.0, base_y - 76.0, 100.0, 100.0), false, Color(1.0, 0.82, 0.4, 0.45 + 0.12 * sin(t * 3.0)))
+	if _has("heartbloom"):
+		var hb2: TileSheet = S["heartbloom"]
+		hb2.draw_at(c, hb2.anim_index(t, 0, 4), cx, base_y)
+		return
+	var open := 0.5 + 0.5 * sin(t * 1.4)  # a golden bud that slowly opens to show a heart
+	var sway := sin(t * 1.7) * 2.0
+	var top := Vector2(cx + sway, base_y - 26.0)
+	c.draw_line(Vector2(cx, base_y), top, Color("3f8a40"), 3.0)
+	_leaf(c, Vector2(cx, base_y - 8.0), -0.5, 14.0, Color("5bb35a"))
+	_leaf(c, Vector2(cx, base_y - 12.0), PI + 0.5, 14.0, Color("4f9a4a"))
+	var plen := 9.0 + 9.0 * open
+	for k in 5:
+		var a := -PI / 2.0 + (float(k) - 2.0) * (0.35 + 0.28 * open)
+		c.draw_colored_polygon(PackedVector2Array([top + Vector2(-4, 2), top + Vector2(cos(a), sin(a)) * plen, top + Vector2(4, 2)]), Color("ffd15c"))
+		c.draw_line(top, top + Vector2(cos(a), sin(a)) * plen, Color("fff0a5"), 1.5)
+	_heart(c, top + Vector2(0.0, -2.0 - open * 3.0), 9.0 + 3.0 * open, true, 0.5 + 0.5 * sin(t * 5.0))
+
+
+func _pool(c: CanvasItem, x: float, y: float, w: float, sim: LevelSim, t: float) -> void:
+	var cx := x + w * 0.5
+	var calling := sim.beans_collected >= LevelSim.BEANS_NEEDED and not sim.stalk_planted
+	c.draw_texture_rect(glow, Rect2(x - 20.0, y - 40.0, w + 40.0, 70.0), false, Color(0.5, 0.95, 1.0, 0.20 + (0.18 + 0.12 * sin(t * 4.0) if calling else 0.0)))
+	if _has("spring_pool"):
+		var ps: TileSheet = S["spring_pool"]
+		var f := ps.anim_index(t, 0, 4)
+		if sim.stalk_planted and sim.stalk_grow_t < 1.0:
+			f = 4 + int(sim.stalk_grow_t * 6.0) % 2
+		c.draw_texture_rect_region(ps.tex, Rect2(roundf(cx) - 64.0, roundf(y) - 25.0, 128.0, 48.0), ps.src(f))
+		return
+	var ry := 15.0
+	var pts := PackedVector2Array()
+	for k in 28:
+		var a := TAU * float(k) / 28.0
+		pts.append(Vector2(cx + cos(a) * w * 0.5, y + 4.0 + sin(a) * ry))
+	c.draw_colored_polygon(pts, Color("1f5f73"))
+	var inner := PackedVector2Array()
+	for k in 28:
+		var a2 := TAU * float(k) / 28.0
+		inner.append(Vector2(cx + cos(a2) * (w * 0.5 - 6.0), y + 3.0 + sin(a2) * (ry - 4.0)))
+	c.draw_colored_polygon(inner, Color("3aa6c0"))
+	for k in 3:  # ripples
+		var ph := fposmod(t * 0.45 + k * 0.33, 1.0)
+		var rr := ph * (w * 0.4)
+		c.draw_arc(Vector2(cx + (k - 1) * 22.0, y + 3.0), rr, 0.0, TAU, 24, Color(0.85, 1.0, 1.0, (1.0 - ph) * 0.6), 2.0)
+	for k in 14:  # rim stones
+		var a3 := PI + PI * float(k) / 13.0
+		c.draw_circle(Vector2(cx + cos(a3) * (w * 0.5 + 1.0), y + 4.0 + sin(a3) * (ry + 1.0)), 4.5, Color("6c8a78"))
+	c.draw_arc(Vector2(cx, y + 3.0), w * 0.5 - 8.0, PI + 0.4, TAU - 0.4, 20, Color(1, 1, 1, 0.45), 2.0)
+	if sim.stalk_planted and sim.stalk_grow_t < 1.5:
+		for k in 6:
+			var ph2 := fposmod(sim.stalk_grow_t * 1.6 + k * 0.17, 1.0)
+			c.draw_circle(Vector2(cx + (k - 2.5) * 12.0, y - ph2 * 40.0), 3.0, Color(0.8, 0.97, 1.0, 1.0 - ph2))
+
+
+## The Keeper: a small round mossy tortoise-gardener with a leaf hat. Faces the hero; bobs gently, and bounces while it talks.
+func _keeper(c: CanvasItem, cx: float, feet: float, sim: LevelSim, t: float) -> void:
+	var dir := 1.0 if sim.player.x + sim.player.w * 0.5 >= float(sim.npc["x"]) else -1.0
+	var talking := sim.keeper_line() != ""
+	if _has("keeper"):
+		var ks: TileSheet = S["keeper"]
+		ks.draw_at(c, ks.anim_index(t, 4, 4) if talking else ks.anim_index(t, 0, 4), cx, feet, Color.WHITE, dir < 0.0)
+		return
+	var bob := absf(sin(t * 9.0)) * -3.0 if talking else sin(t * 2.0) * 1.5
+	var y0 := feet + bob
+	c.draw_texture_rect(glow, Rect2(cx - 40.0, feet - 12.0, 80.0, 26.0), false, Color(0, 0.05, 0.03, 0.35))
+	for sd in [-1.0, 1.0]:  # stubby feet
+		c.draw_circle(Vector2(cx + sd * 14.0, feet - 4.0), 6.0, Color("7a8f4a"))
+	# shell: a mossy dome with plate lines and tufts
+	var shell := PackedVector2Array()
+	for k in 21:
+		var a := PI + PI * float(k) / 20.0
+		shell.append(Vector2(cx - dir * 4.0 + cos(a) * 28.0, y0 - 8.0 + sin(a) * 26.0))
+	c.draw_colored_polygon(shell, Color("56734a"))
+	c.draw_polyline(shell, Color("2f4a30"), 2.0)
+	for k in 3:
+		c.draw_line(Vector2(cx - dir * 4.0 + (k - 1) * 14.0, y0 - 8.0), Vector2(cx - dir * 4.0 + (k - 1) * 9.0, y0 - 28.0), Color(0.18, 0.3, 0.2, 0.7), 2.0)
+	c.draw_arc(Vector2(cx - dir * 4.0, y0 - 8.0), 17.0, PI + 0.3, TAU - 0.3, 12, Color(0.18, 0.3, 0.2, 0.7), 2.0)
+	for k in 3:
+		_leaf(c, Vector2(cx - dir * 14.0 + (k - 1) * 9.0, y0 - 30.0), -PI / 2.0 + (k - 1) * 0.5, 10.0, Color(0.45, 0.8, 0.4))
+	# head, eyes, mouth
+	var hp := Vector2(cx + dir * 25.0, y0 - 18.0)
+	c.draw_circle(hp, 12.0, Color("a5b86a"))
+	c.draw_circle(hp + Vector2(-dir * 2.0, 5.0), 8.0, Color("c9d68a"))
+	var blink := 0.2 if fposmod(t * 0.6, 3.0) < 0.1 else 1.0
+	c.draw_circle(hp + Vector2(dir * 4.0, -3.0), 3.4, Color(1, 1, 0.9))
+	c.draw_circle(hp + Vector2(dir * 5.0, -3.0), 1.7 * blink, Color(0.1, 0.1, 0.05))
+	if talking:
+		c.draw_circle(hp + Vector2(dir * 8.0, 5.0), 2.5 + absf(sin(t * 12.0)) * 2.0, Color(0.45, 0.2, 0.2))
 	else:
-		c.draw_rect(Rect2(lx - 7.0 + sway, ly - 14.0, 14.0, 26.0), Color("7a8a76"))
-		c.draw_circle(Vector2(lx + sway, ly), 3.0, Color("3b4a3a"))
+		c.draw_arc(hp + Vector2(dir * 7.0, 3.0), 4.0, 0.3, PI - 0.3, 8, Color(0.35, 0.3, 0.15), 1.5)
+	# the big leaf hat, tilted back
+	var hat := hp + Vector2(-dir * 2.0, -9.0)
+	_leaf(c, hat, (-PI * 0.80 if dir > 0.0 else -PI * 0.20), 30.0, Color("4f9a4a"))
+	_leaf(c, hat, (-PI * 0.45 if dir > 0.0 else -PI * 0.55), 24.0, Color("6fbf5a"))
+
+
+## Wraps text to about `n` characters per line, breaking on spaces.
+func wrap_text(s: String, n: int = 34) -> Array:
+	var lines: Array = []
+	var cur := ""
+	for word in s.split(" "):
+		if cur != "" and cur.length() + 1 + word.length() > n:
+			lines.append(cur)
+			cur = word
+		else:
+			cur = word if cur == "" else cur + " " + word
+	if cur != "":
+		lines.append(cur)
+	return lines
+
+
+## Speech bubble over the Keeper (fades with distance) and the "Need 3 sky beans" prompt near a dormant pool.
+func draw_overlay(c: CanvasItem, sim: LevelSim) -> void:
+	if not sim.npc.is_empty():
+		var line := sim.keeper_line()
+		if line != "":
+			var a := clampf((LevelSim.KEEPER_RANGE - sim.keeper_distance()) / 60.0, 0.0, 1.0)
+			var lines := wrap_text(line, 34)
+			var tw := 0.0
+			for l in lines:
+				tw = maxf(tw, font.get_string_size(l, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x)
+			var bw := tw + 40.0
+			var bh := 26.0 + lines.size() * 22.0
+			var nx := _x(sim, float(sim.npc["x"]))
+			var bx := clampf(nx - bw * 0.5, 12.0, W - 12.0 - bw)
+			var by := float(sim.npc["y"]) - 100.0 - bh
+			frame(c, Rect2(bx, by, bw, bh), a)
+			var tip := clampf(nx, bx + 20.0, bx + bw - 20.0)
+			c.draw_colored_polygon(PackedVector2Array([Vector2(tip - 9.0, by + bh - 3.0), Vector2(tip + 9.0, by + bh - 3.0), Vector2(nx, by + bh + 16.0)]), Color(PANEL, PANEL.a * a))
+			c.draw_polyline(PackedVector2Array([Vector2(tip - 9.0, by + bh - 1.0), Vector2(nx, by + bh + 16.0), Vector2(tip + 9.0, by + bh - 1.0)]), Color(GOLD, 0.85 * a), 2.0)
+			_text(c, String(sim.npc.get("name", "Keeper")).to_upper(), Vector2(bx + 20.0, by + 18.0), 11, Color(GOLD, a))
+			for i in lines.size():
+				_text(c, lines[i], Vector2(bx + 20.0, by + 38.0 + i * 22.0), 16, Color(CREAM, a))
+	if not sim.pool.is_empty() and not sim.stalk_planted and sim.beans_collected < LevelSim.BEANS_NEEDED:
+		var pcx := float(sim.pool["x"]) + float(sim.pool["w"]) * 0.5
+		var d := absf(sim.player.x + sim.player.w * 0.5 - pcx)
+		if d < 300.0:
+			var a2 := clampf((300.0 - d) / 80.0, 0.0, 1.0)
+			var msg := "Need %d sky beans (%d/%d)" % [LevelSim.BEANS_NEEDED, sim.beans_collected, LevelSim.BEANS_NEEDED]
+			var mw := font.get_string_size(msg, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 36.0
+			var mx := clampf(_x(sim, pcx) - mw * 0.5, 12.0, W - 12.0 - mw)
+			frame(c, Rect2(mx, float(sim.pool["y"]) - 66.0, mw, 34.0), a2)
+			_text(c, msg, Vector2(mx + 18.0, float(sim.pool["y"]) - 44.0), 16, Color(CREAM, a2))
 
 
 func draw_extras(c: CanvasItem, sim: LevelSim) -> void:
@@ -640,6 +966,8 @@ const CREAM := Color("fff0c2")
 const PANEL := Color(0.02, 0.10, 0.10, 0.82)
 
 var heart_flash := 0.0
+var heal_flash := 0.0
+var _hud_hearts := 0
 var _last_hp := -1
 var ui_t := 0.0
 
@@ -717,13 +1045,19 @@ func draw_hud(c: CanvasItem, sim: LevelSim) -> void:
 		heart_flash = 1.0
 	_last_hp = p.health
 	heart_flash = maxf(0.0, heart_flash - 1.0 / 30.0)
+	if sim.hearts_collected > _hud_hearts:
+		heal_flash = 1.0
+	_hud_hearts = sim.hearts_collected
+	heal_flash = maxf(0.0, heal_flash - 1.0 / 40.0)
 	# health + dash panel
 	var hw := 40.0 + p.max_health * 36.0 + 80.0
 	frame(c, Rect2(20, 18, hw, 84))
 	_text(c, "LOGAN", Vector2(40, 44), 18, CREAM)
 	var low := p.health <= 1
+	if heal_flash > 0.0:  # a Heartbloom was taken: the panel glows and the newest heart pops
+		c.draw_texture_rect(glow, Rect2(10, 8, hw + 20.0, 104), false, Color(1.0, 0.5, 0.6, 0.55 * heal_flash))
 	for i in p.max_health:
-		var pulse := heart_flash if i == p.health else (0.5 + 0.5 * sin(ui_t * 7.0) if (low and i < p.health) else 0.0)
+		var pulse := heal_flash if (i == p.health - 1 and heal_flash > 0.0) else heart_flash if i == p.health else (0.5 + 0.5 * sin(ui_t * 7.0) if (low and i < p.health) else 0.0)
 		_heart(c, Vector2(52 + i * 36, 72), 17.0, i < p.health, pulse)
 	# dash ring
 	var rc := Vector2(20 + hw - 44, 60)
@@ -749,6 +1083,10 @@ func draw_hud(c: CanvasItem, sim: LevelSim) -> void:
 	_seed_icon(c, Vector2(W - 190, 78), ui_t)
 	_text(c, "%d / %d" % [sim.seeds_collected, total], Vector2(W - 168, 85), 20, CREAM)
 	_text(c, "SEEDS", Vector2(W - 100, 84), 12, Color(0.75, 0.85, 0.7))
+	frame(c, Rect2(W - 214, 102, 194, 34))  # sky beans
+	c.draw_circle(Vector2(W - 190, 119), 7.0, Color("3fc0c2"))
+	c.draw_circle(Vector2(W - 192, 116), 2.5, Color(0.9, 1, 1, 0.85))
+	_text(c, "Sky beans %d/%d" % [sim.beans_collected, LevelSim.BEANS_NEEDED], Vector2(W - 174, 125), 16, CREAM)
 	_progress_path(c, sim)
 	# boss plate
 	if sim.boss_awake and sim.boss.alive:
@@ -795,7 +1133,7 @@ func _progress_path(c: CanvasItem, sim: LevelSim) -> void:
 		c.draw_line(Vector2(zx, y - 7), Vector2(zx, y + 7), Color(0.75, 0.9, 0.7, 0.8), 2.0)
 	for i in sim.checkpoints.size():
 		var cx := x0 + (x1 - x0) * float(sim.checkpoints[i]["x"]) / sim.world_width
-		var lit := i <= sim.cp_index
+		var lit: bool = bool(sim.checkpoints[i]["lit"])
 		c.draw_circle(Vector2(cx, y), 4.0, Color("ffb347") if lit else Color(0.35, 0.40, 0.38))
 		if lit:
 			c.draw_texture_rect(glow, Rect2(cx - 9, y - 9, 18, 18), false, Color(1.0, 0.7, 0.3, 0.6))
