@@ -1,0 +1,32 @@
+{
+  "cell": [
+    32,
+    32
+  ],
+  "columns": 4,
+  "fps": 8.0,
+  "frames": [
+    {
+      "clip": "spin",
+      "name": "spin_1"
+    },
+    {
+      "clip": "spin",
+      "name": "spin_2"
+    },
+    {
+      "clip": "spin",
+      "name": "spin_3"
+    },
+    {
+      "clip": "spin",
+      "name": "spin_4"
+    }
+  ],
+  "loop": true,
+  "pivot": [
+    16,
+    16
+  ],
+  "rows": 1
+}
