@@ -1,0 +1,32 @@
+{
+  "cell": [
+    48,
+    48
+  ],
+  "columns": 4,
+  "fps": 20,
+  "frames": [
+    {
+      "clip": "hit_spark",
+      "name": "hit_spark_0"
+    },
+    {
+      "clip": "hit_spark",
+      "name": "hit_spark_1"
+    },
+    {
+      "clip": "hit_spark",
+      "name": "hit_spark_2"
+    },
+    {
+      "clip": "hit_spark",
+      "name": "hit_spark_3"
+    }
+  ],
+  "loop": false,
+  "pivot": [
+    24,
+    24
+  ],
+  "rows": 1
+}
