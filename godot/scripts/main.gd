@@ -149,6 +149,13 @@ func _handle_cli() -> void:
 		sim.player.y = 540.0
 		sim.player.checkpoint_x = at_x
 		sim.camera_x = maxf(0.0, at_x - 400.0)
+		if want == "stalk":  # screenshot aid: the beans are in, the stalk is fully grown (or `stalk-growing`: 2 s in)
+			for b in lsim.beans:
+				b.taken = true
+			lsim.beans_collected = lsim.beans.size()
+			lsim.stalk_planted = true
+			lsim.stalk_grow_t = LevelSim.GROW_TIME
+			lsim._reset_platforms()
 	for i in frames:
 		if lsim != null:
 			lr.update(lsim, 1.0 / 60.0)
@@ -262,6 +269,7 @@ func _draw() -> void:
 		lr.draw_extras(self, lsim)
 		_draw_entities()
 		_draw_particles()
+		lr.draw_overlay(self, lsim)
 		lr.draw_foreground(self, lsim)
 	else:
 		_draw_background()

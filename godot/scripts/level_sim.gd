@@ -12,6 +12,11 @@ const CRUMBLE_RETURN := 3.0
 const BRIDGE_LEAD := 0.9
 const BRIDGE_STEP := 0.48
 const RUN_SLOWDOWN := 0.38  # fraction of the run animation speed removed
+const ORB_BURST := 0.5       # seconds a dream orb plays its touch burst
+const GROW_TIME := 4.0       # seconds the beanstalk takes to grow after planting
+const BEANS_NEEDED := 3
+const KEEPER_RANGE := 220.0  # the Keeper speaks when the hero is this close (px)
+const ORB_TOUCH := 64.0      # sky orbs light when the hero's centre is this close to the orb centre
 
 class LPlat extends GameSim.Box:
 	var kind: String = "ledge"
@@ -35,6 +40,17 @@ class Spring extends GameSim.Box:
 class Seed extends GameSim.Box:
 	var taken: bool = false
 	var hint: String = ""
+
+class Bean extends GameSim.Box:
+	var taken: bool = false
+	var hint: String = ""
+
+## Heartbloom: heals +1 when touched while hurt. At full health it is NOT consumed (so it is never wasted); it only sparkles.
+class Heart extends GameSim.Box:
+	var taken: bool = false
+	var hint: String = ""
+	var cooldown: float = 0.0   # presentation only (limits the "full health" sparkle)
+	var collect_t: float = 99.0  # seconds since it was taken (presentation only)
 
 class Shot extends GameSim.Box:
 	var vx: float = 0.0
@@ -63,7 +79,17 @@ var springs: Array = []
 var seeds: Array = []
 var shots: Array = []
 var extras: Array = []
-var checkpoints: Array = []  # {x, y, lit}
+var checkpoints: Array = []  # {x, y, lit, sky, orb_burst_t}  (dream orbs)
+var beans: Array = []
+var hearts: Array = []
+var beans_collected: int = 0
+var hearts_collected: int = 0
+var pool: Dictionary = {}    # {x, y, w}: the Spring Pool standing zone
+var npc: Dictionary = {}     # {x, y, name}: the Keeper
+var stalk_planted: bool = false
+var stalk_grow_t: float = 0.0
+var stalk_x: float = 0.0     # stem centre
+var leaf_count: int = 0
 var cp_index: int = -1
 var deaths: int = 0
 var seeds_collected: int = 0
@@ -100,7 +126,7 @@ func _load(lvl: Dictionary) -> void:
 		p.w = float(d["w"])
 		p.h = float(d.get("h", 28))
 		p.kind = d.get("k", "ledge")
-		p.oneway = p.kind == "oneway" or p.kind == "crumble"  # crumbles can be jumped up through, so a pit under them is never a trap
+		p.oneway = p.kind == "oneway" or p.kind == "crumble" or p.kind == "cloud"  # crumbles can be jumped up through, so a pit under them is never a trap
 		p.ax = d.get("ax", "x")
 		p.range_px = float(d.get("range", 0))
 		p.period = float(d.get("period", 4.0))
@@ -120,6 +146,27 @@ func _load(lvl: Dictionary) -> void:
 		s.w = float(r[2])
 		s.h = 18.0
 		springs.append(s)
+	pool = lvl.get("pool", {})
+	npc = lvl.get("npc", {})
+	var st: Dictionary = lvl.get("stalk", {})
+	stalk_x = float(st.get("x", 0.0))
+	leaf_count = 0
+	for i in (st.get("leaves", []) as Array).size():
+		var ld: Array = st["leaves"][i]
+		var lf := LPlat.new()
+		lf.kind = "leaf"
+		lf.oneway = true
+		lf.x = float(ld[0])
+		lf.y = float(ld[1])
+		lf.w = float(ld[2])
+		lf.h = 16.0
+		lf.base_x = lf.x
+		lf.base_y = lf.y
+		lf.idx = i
+		lf.group = "stalk"
+		lf.in_world = false
+		lplats.append(lf)
+		leaf_count += 1
 	var sp: Array = lvl["spark"]
 	spark_x = float(sp[0])
 	spark_y = float(sp[1])
@@ -137,6 +184,10 @@ func reset_game() -> void:
 	level_time = 0.0
 	deaths = 0
 	seeds_collected = 0
+	beans_collected = 0
+	hearts_collected = 0
+	stalk_planted = false
+	stalk_grow_t = 0.0
 	cp_index = -1
 	spring_hold = 0.0
 	bridge_t0.clear()
@@ -171,9 +222,27 @@ func reset_game() -> void:
 		s.h = 22.0
 		s.hint = str(r[2]) if r.size() > 2 else ""
 		seeds.append(s)
+	beans.clear()
+	for r in level.get("beans", []):
+		var bn := Bean.new()
+		bn.x = float(r[0])
+		bn.y = float(r[1])
+		bn.w = 22.0
+		bn.h = 22.0
+		bn.hint = str(r[2]) if r.size() > 2 else ""
+		beans.append(bn)
+	hearts.clear()
+	for r in level.get("hearts", []):
+		var ht := Heart.new()
+		ht.x = float(r[0])
+		ht.y = float(r[1])
+		ht.w = 36.0
+		ht.h = 36.0
+		ht.hint = str(r[2]) if r.size() > 2 else ""
+		hearts.append(ht)
 	checkpoints.clear()
 	for r in level.get("checkpoints", []):
-		checkpoints.append({"x": float(r[0]), "y": float(r[1]), "lit": false})
+		checkpoints.append({"x": float(r[0]), "y": float(r[1]), "lit": false, "sky": float(r[1]) < 400.0, "orb_burst_t": 0.0})
 	_reset_platforms()
 
 
@@ -185,10 +254,24 @@ func _reset_platforms() -> void:
 		lp.y = lp.base_y
 		lp.state = "idle"
 		lp.timer = 0.0
-		lp.in_world = true
-		platforms.append(lp)
+		lp.in_world = _leaf_grown(lp) if lp.kind == "leaf" else true
+		if lp.in_world:
+			platforms.append(lp)
 	if gate != null:
 		platforms.append(gate)
+
+
+## A stalk leaf is solid only once its segment has grown: leaf i appears at grow_t >= GROW_TIME * (i + 1) / leaf_count.
+func leaf_threshold(lp: LPlat) -> float:
+	return GROW_TIME * float(lp.idx + 1) / float(maxi(1, leaf_count))
+
+
+func _leaf_grown(lp: LPlat) -> bool:
+	return stalk_planted and stalk_grow_t >= leaf_threshold(lp) - 1e-6
+
+
+func stalk_done() -> bool:
+	return stalk_planted and stalk_grow_t >= GROW_TIME - 1e-6
 
 
 func _make_extra(d: Dictionary) -> Extra:
@@ -338,7 +421,10 @@ func update(dt: float, inp: Dictionary) -> void:
 	was_grounded = player.grounded
 	_springs(dt)
 	_seeds()
-	_checkpoints()
+	_beans()
+	_hearts(dt)
+	_checkpoints(dt)
+	_stalk(dt)
 	_extras(dt)
 	_shots(dt)
 
@@ -434,19 +520,132 @@ func _seeds() -> void:
 			_sound(620.0, 0.18, "triangle", 0.05, 1240.0)
 
 
-func _checkpoints() -> void:
-	for i in range(cp_index + 1, checkpoints.size()):
+## Dream orbs. Ground orbs light when the hero passes their x (in order); a sky orb lights when the hero touches it.
+func _checkpoints(dt: float) -> void:
+	for c in checkpoints:
+		c["orb_burst_t"] = maxf(0.0, float(c["orb_burst_t"]) - dt)
+	var pc := Vector2(player.x + player.w / 2.0, player.y + player.h / 2.0)
+	for i in checkpoints.size():
 		var c: Dictionary = checkpoints[i]
-		if player.x > float(c["x"]) - 20.0:
-			cp_index = i
-			c["lit"] = true
-			player.checkpoint_x = float(c["x"]) - 30.0
-			player.checkpoint_y = float(c["y"])
-			_spiral(float(c["x"]), float(c["y"]) - 40.0, "#ffb347", 14, 150.0)
-			_ring(float(c["x"]), float(c["y"]) - 40.0, "#ffd15c", 90.0, 0.7)
-			_sound(440.0, 0.12, "sine", 0.04, 880.0)
+		if c["lit"]:
+			continue
+		var touched := false
+		if c["sky"]:
+			touched = pc.distance_to(Vector2(float(c["x"]), float(c["y"]) + 10.0)) < ORB_TOUCH
 		else:
-			break
+			touched = i > cp_index and player.x > float(c["x"]) - 20.0
+		if not touched:
+			continue
+		cp_index = maxi(cp_index, i)
+		c["lit"] = true
+		c["orb_burst_t"] = ORB_BURST
+		player.checkpoint_x = float(c["x"]) - 30.0
+		player.checkpoint_y = float(c["y"])
+		var oy := float(c["y"]) + 10.0
+		_spiral(float(c["x"]), oy, "#ffb347", 14, 150.0)
+		_spiral(float(c["x"]), oy, "#fff0c2", 8, 90.0)
+		_ring(float(c["x"]), oy, "#ffd15c", 90.0, 0.7)
+		_ring(float(c["x"]), oy, "#ffffff", 50.0, 0.4)
+		_sound(440.0, 0.12, "sine", 0.04, 880.0)      # a rising three-note chime
+		_sound(660.0, 0.14, "sine", 0.035, 1100.0)
+		_sound(990.0, 0.30, "triangle", 0.035, 1480.0)
+
+
+func _beans() -> void:
+	for b in beans:
+		var bn: Bean = b
+		if not bn.taken and player.overlaps(bn):
+			bn.taken = true
+			beans_collected += 1
+			_burst(bn.x + 11.0, bn.y + 11.0, "#8fe6ff", 12)
+			_spiral(bn.x + 11.0, bn.y + 11.0, "#d7f7ff", 8)
+			_ring(bn.x + 11.0, bn.y + 11.0, "#8fe6ff", 40.0)
+			_sound(520.0, 0.16, "triangle", 0.05, 1040.0)
+
+
+func _hearts(dt: float) -> void:
+	for h in hearts:
+		var ht: Heart = h
+		ht.cooldown = maxf(0.0, ht.cooldown - dt)
+		ht.collect_t += dt
+		if ht.taken or not player.overlaps(ht):
+			continue
+		var cx := ht.x + ht.w / 2.0
+		var cy := ht.y + ht.h / 2.0
+		if player.health < player.max_health:
+			ht.taken = true
+			ht.collect_t = 0.0
+			hearts_collected += 1
+			player.health += 1
+			_burst(cx, cy, "#ff7a95", 14)
+			_spiral(cx, cy, "#ffd1dc", 12, 130.0)
+			_ring(cx, cy, "#ff9eb4", 70.0, 0.6)
+			_sound(523.0, 0.14, "sine", 0.045, 784.0)
+			_sound(784.0, 0.18, "sine", 0.04, 1175.0)
+			_sound(1047.0, 0.34, "triangle", 0.04, 1568.0)
+		elif ht.cooldown <= 0.0:
+			ht.cooldown = 1.2  # full health: not consumed, it only sparkles so it is never wasted
+			_spiral(cx, cy, "#ffd1dc", 6, 90.0)
+			_ring(cx, cy, "#ff9eb4", 46.0, 0.45)
+			_sound(880.0, 0.1, "sine", 0.025, 1100.0)
+
+
+func in_pool() -> bool:
+	if pool.is_empty():
+		return false
+	var p := player
+	return p.x + p.w > float(pool["x"]) and p.x < float(pool["x"]) + float(pool["w"]) and p.y + p.h > float(pool["y"]) - 40.0
+
+
+## The beanstalk: standing in the Spring Pool with all 3 sky beans plants it (no input); then it grows leaf by leaf.
+func _stalk(dt: float) -> void:
+	if leaf_count == 0:
+		return
+	if not stalk_planted:
+		if beans_collected >= BEANS_NEEDED and in_pool():
+			stalk_planted = true
+			stalk_grow_t = 0.0
+			var cx := float(pool["x"]) + float(pool["w"]) / 2.0
+			var py := float(pool["y"])
+			_burst(cx, py - 8.0, "#8fd8ff", 22)
+			_ring(cx, py - 4.0, "#c9f1ff", 120.0, 0.7)
+			_ring(cx, py - 4.0, "#ffffff", 70.0, 0.45)
+			_spiral(cx, py - 20.0, "#d7f7ff", 10, 110.0)
+			_sound(220.0, 0.25, "sawtooth", 0.04, 90.0)   # splash
+			_sound(330.0, 0.3, "sine", 0.04, 660.0)       # sprout
+		return
+	stalk_grow_t = minf(GROW_TIME, stalk_grow_t + dt)
+	for l in lplats:
+		var lf: LPlat = l
+		if lf.kind == "leaf" and not lf.in_world and _leaf_grown(lf):
+			_set_in_world(lf, true)
+			_ring(lf.x + lf.w / 2.0, lf.y, "#b8f08a", 40.0, 0.4)
+			_spiral(lf.x + lf.w / 2.0, lf.y, "#d9ffb0", 5, 60.0)
+			_sound(392.0 * pow(1.122, float(lf.idx)), 0.14, "triangle", 0.035, 560.0 * pow(1.122, float(lf.idx)))  # growth chime, rising per leaf
+
+
+## The Keeper's line for the current state (derived only from state, never from input).
+func keeper_text() -> String:
+	if stalk_planted:
+		if stalk_done():
+			return "Climb the leaves. The skyway has treasures above the canopy."
+		return "Stand back... it's growing!"
+	if beans_collected >= BEANS_NEEDED:
+		return "That's all three! Drop them in the water."
+	return "Sky beans grow where the spring runs. Find 3, bring them to my pool. (%d/%d)" % [beans_collected, BEANS_NEEDED]
+
+
+func keeper_distance() -> float:
+	if npc.is_empty():
+		return 1e9
+	return absf(player.x + player.w / 2.0 - float(npc["x"]))
+
+
+## Non-empty only while the hero is within KEEPER_RANGE of the Keeper.
+func keeper_line() -> String:
+	if npc.is_empty() or keeper_distance() > KEEPER_RANGE:
+		return ""
+	return keeper_text()
 
 
 func _player_hit_extra(e: Extra) -> void:
@@ -628,7 +827,8 @@ func save_state() -> Dictionary:
 		"e": [], "x": [], "pl": [], "sh": [], "sd": [], "cp": cp_index, "bt": bridge_t0.duplicate(),
 		"s": [state, elapsed, level_time, boss_awake, victory_delay, spark_collected, deaths, seeds_collected, shake, flash, spring_hold],
 		"b": [boss.x, boss.y, boss.vx, boss.health, boss.alive, boss.hurt, boss.state, boss.timer, boss.dir, boss.death_time],
-		"g": gate != null, "cps": []}
+		"g": gate != null, "cps": [], "ob": [], "bn": [], "ht": [],
+		"sk": [stalk_planted, stalk_grow_t, beans_collected, hearts_collected]}
 	for e in enemies:
 		d["e"].append([e.x, e.vx, e.health, e.alive, e.hurt, e.contact_timer, e.death_time])
 	for e in extras:
@@ -641,6 +841,11 @@ func save_state() -> Dictionary:
 		d["sd"].append(s.taken)
 	for c in checkpoints:
 		d["cps"].append(c["lit"])
+		d["ob"].append(c["orb_burst_t"])
+	for b in beans:
+		d["bn"].append(b.taken)
+	for h in hearts:
+		d["ht"].append(h.taken)
 	return d
 
 
@@ -668,6 +873,8 @@ func load_state(d: Dictionary) -> void:
 		var x: Extra = extras[i]
 		x.x = r2[0]; x.y = r2[1]; x.vx = r2[2]; x.vy = r2[3]; x.health = r2[4]; x.alive = r2[5]; x.hurt = r2[6]
 		x.timer = r2[7]; x.state = r2[8]; x.dir = r2[9]; x.turn_timer = r2[10]; x.death_time = r2[11]; x.telegraph = r2[12]
+	var sk: Array = d["sk"]
+	stalk_planted = sk[0]; stalk_grow_t = sk[1]; beans_collected = sk[2]; hearts_collected = sk[3]
 	platforms.clear()
 	for i in lplats.size():
 		var r3: Array = d["pl"][i]
@@ -692,3 +899,9 @@ func load_state(d: Dictionary) -> void:
 		seeds[i].taken = d["sd"][i]
 	for i in checkpoints.size():
 		checkpoints[i]["lit"] = d["cps"][i]
+		checkpoints[i]["orb_burst_t"] = d["ob"][i]
+	for i in beans.size():
+		beans[i].taken = d["bn"][i]
+	for i in hearts.size():
+		hearts[i].taken = d["ht"][i]
+		hearts[i].collect_t = 99.0 if hearts[i].taken else 0.0
