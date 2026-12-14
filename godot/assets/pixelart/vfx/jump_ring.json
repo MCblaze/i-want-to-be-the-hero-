@@ -1,0 +1,32 @@
+{
+  "cell": [
+    64,
+    32
+  ],
+  "columns": 4,
+  "fps": 18,
+  "frames": [
+    {
+      "clip": "jump_ring",
+      "name": "jump_ring_0"
+    },
+    {
+      "clip": "jump_ring",
+      "name": "jump_ring_1"
+    },
+    {
+      "clip": "jump_ring",
+      "name": "jump_ring_2"
+    },
+    {
+      "clip": "jump_ring",
+      "name": "jump_ring_3"
+    }
+  ],
+  "loop": false,
+  "pivot": [
+    32,
+    16
+  ],
+  "rows": 1
+}

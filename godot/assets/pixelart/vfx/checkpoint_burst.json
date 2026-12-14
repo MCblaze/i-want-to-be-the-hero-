@@ -1,0 +1,40 @@
+{
+  "cell": [
+    96,
+    96
+  ],
+  "columns": 6,
+  "fps": 12,
+  "frames": [
+    {
+      "clip": "checkpoint_burst",
+      "name": "checkpoint_burst_0"
+    },
+    {
+      "clip": "checkpoint_burst",
+      "name": "checkpoint_burst_1"
+    },
+    {
+      "clip": "checkpoint_burst",
+      "name": "checkpoint_burst_2"
+    },
+    {
+      "clip": "checkpoint_burst",
+      "name": "checkpoint_burst_3"
+    },
+    {
+      "clip": "checkpoint_burst",
+      "name": "checkpoint_burst_4"
+    },
+    {
+      "clip": "checkpoint_burst",
+      "name": "checkpoint_burst_5"
+    }
+  ],
+  "loop": false,
+  "pivot": [
+    48,
+    48
+  ],
+  "rows": 1
+}
