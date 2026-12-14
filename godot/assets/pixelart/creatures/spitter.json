@@ -1,0 +1,93 @@
+{
+  "cell": [
+    96,
+    96
+  ],
+  "columns": 4,
+  "fps": {
+    "die": 10,
+    "hurt": 10,
+    "idle": 6,
+    "spit": 12,
+    "telegraph": 8
+  },
+  "frames": [
+    {
+      "clip": "idle",
+      "name": "idle_0"
+    },
+    {
+      "clip": "idle",
+      "name": "idle_1"
+    },
+    {
+      "clip": "idle",
+      "name": "idle_2"
+    },
+    {
+      "clip": "idle",
+      "name": "idle_3"
+    },
+    {
+      "clip": "telegraph",
+      "name": "telegraph_0"
+    },
+    {
+      "clip": "telegraph",
+      "name": "telegraph_1"
+    },
+    {
+      "clip": "telegraph",
+      "name": "telegraph_2"
+    },
+    {
+      "clip": "spit",
+      "name": "spit_0"
+    },
+    {
+      "clip": "spit",
+      "name": "spit_1"
+    },
+    {
+      "clip": "spit",
+      "name": "spit_2"
+    },
+    {
+      "clip": "hurt",
+      "name": "hurt_0"
+    },
+    {
+      "clip": "hurt",
+      "name": "hurt_1"
+    },
+    {
+      "clip": "die",
+      "name": "die_0"
+    },
+    {
+      "clip": "die",
+      "name": "die_1"
+    },
+    {
+      "clip": "die",
+      "name": "die_2"
+    },
+    {
+      "clip": "die",
+      "name": "die_3"
+    }
+  ],
+  "loop": {
+    "die": false,
+    "hurt": false,
+    "idle": true,
+    "spit": false,
+    "telegraph": false
+  },
+  "pivot": [
+    48,
+    88
+  ],
+  "rows": 4,
+  "source": "authored procedurally by Claude workers, no external source; rights UNKNOWN"
+}
