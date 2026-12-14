@@ -21,3 +21,12 @@ the Codex briefs 1-3 in ART-BRIEFS.md for matching art.
 ## Downloads
 None. Each download needs the Creative Director's approval of file name, source and size first; each goes into its own new folder
 under `godot/assets/third_party/<pack>/`, is treated as untrusted, and its licence file is read before use.
+
+## Draft pixel-art sheets (2026-12-14), authored procedurally by Claude workers
+No external source, no download, no image-generation service. Rights UNKNOWN until the Creative Director confirms. Drafts: they are NOT wired into the game yet,
+NOT approved. 27 sheets validated by `tools/validate-sheet.cjs` (palette, hard alpha, grid, frame counts): terrain 8, props 5, creatures 3, vfx 5, hud 6.
+Generators: `godot/tools/pixelart/<family>.gd`; outputs and `_preview.png` per family in `godot/assets/pixelart/<family>/`.
+Known weak spots (from my review of the previews): jump ring thin, dust muddy brown, pup legs stubby and guard pose too like walking, diver front-on,
+marshmallow reads as a dome, lantern flame small, crumble falling-chunks single frame, boss-plate crest clipped, broken-heart shards plain.
+Deviations from spec: 32 px cells for heart and seed icon, bridge cell 64x48 (validator wants multiples of 16).
+Not yet checked: fit with hitboxes, look next to the painted Thornling and background, in-engine pivots and fps.
