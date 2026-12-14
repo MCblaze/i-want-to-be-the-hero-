@@ -22,6 +22,8 @@ var banner_zone := ""
 var banner_t := 99.0
 var toast := ""
 var toast_t := 99.0
+var _cam := 0.0   # whole-pixel camera x: add to a screen x to get the stable world x used for every hash
+var _wt := 0.0    # sim time for wind, never wall-clock
 var zone_sting := false  # set when a new zone starts; main plays the sting and clears it
 var _last_zone := ""
 var _last_cp := -1
@@ -120,7 +122,9 @@ func _x(sim: LevelSim, wx: float) -> float:
 
 
 func draw_terrain(c: CanvasItem, sim: LevelSim) -> void:
+	_cam = roundf(sim.camera_x)
 	var t := sim.level_time
+	_wt = t
 	for p in sim.lplats:
 		var kind: String = p.kind
 		if not p.in_world and kind != "crumble" and kind != "bridge":
@@ -141,7 +145,8 @@ func draw_terrain(c: CanvasItem, sim: LevelSim) -> void:
 
 
 func _stone(c: CanvasItem, x: float, y: float, w: float, h: float, moss: bool) -> void:
-	var t := Time.get_ticks_msec() / 1000.0
+	var t := _wt
+	var wx := x + _cam  # world x of the left edge: all variation below derives from this, so scrolling never changes it
 	# body: warm grey-green stone, darker toward the bottom, irregular blocks
 	c.draw_rect(Rect2(x, y, w, h), Color("2d4337"))
 	c.draw_rect(Rect2(x, y + h * 0.55, w, h * 0.45), Color("203329"))
@@ -150,11 +155,11 @@ func _stone(c: CanvasItem, x: float, y: float, w: float, h: float, moss: bool) -
 		var row := 0
 		while by < y + h:
 			c.draw_rect(Rect2(x, by, w, 2.0), Color(0.02, 0.08, 0.07, 0.40))
-			var bx := x + float((row * 37) % 53)
+			var bx := x + float((row * 37 + int(wx)) % 53)
 			while bx < x + w:
 				c.draw_rect(Rect2(bx, by, 2.0, 30.0), Color(0.02, 0.08, 0.07, 0.34))
 				c.draw_rect(Rect2(bx + 4.0, by + 4.0, 10.0, 2.0), Color(0.62, 0.78, 0.62, 0.10))  # soft top highlight on each block
-				bx += 58.0 + float((int(bx) * 13) % 24)
+				bx += 58.0 + float(((int(bx + _cam)) * 13) % 24)
 			by += 30.0
 			row += 1
 	else:
@@ -172,7 +177,7 @@ func _stone(c: CanvasItem, x: float, y: float, w: float, h: float, moss: bool) -
 	var px := 0.0
 	top.append(Vector2(x, y))
 	while px <= w:
-		top.append(Vector2(x + px, y + 8.0 + sin((x + px) * 0.07) * 3.0 + 2.0))
+		top.append(Vector2(x + px, roundf(y + 8.0 + sin((wx + px) * 0.07) * 3.0 + 2.0)))
 		px += step
 	top.append(Vector2(x + w, y + 8.0))
 	top.append(Vector2(x + w, y))
@@ -182,10 +187,10 @@ func _stone(c: CanvasItem, x: float, y: float, w: float, h: float, moss: bool) -
 	# swaying blades (soft triangles, wind-driven) and the odd flower
 	var gx := x + 4.0
 	while gx < x + w - 4.0:
-		var seed_v := int(gx * 7.0) % 11
+		var seed_v := int((gx + _cam) * 7.0) % 11
 		var bh := 9.0 + float(seed_v)
-		var sway := sin(t * 1.8 + gx * 0.05) * 3.0
-		c.draw_colored_polygon(PackedVector2Array([Vector2(gx, y + 1.0), Vector2(gx + 6.0, y + 1.0), Vector2(gx + 3.0 + sway, y - bh)]),
+		var sway := roundf(sin(t * 1.8 + (gx + _cam) * 0.05) * 3.0)
+		c.draw_colored_polygon(PackedVector2Array([Vector2(gx, y + 1.0), Vector2(gx + 6.0, y + 1.0), Vector2(gx + 3.0 + sway, roundf(y - bh))]),
 			Color("6fa044") if seed_v % 2 == 0 else Color("86bb52"))
 		if seed_v == 3:
 			c.draw_circle(Vector2(gx + 3.0 + sway, y - bh - 2.0), 3.0, Color("ffe27a"))
@@ -204,10 +209,10 @@ func _floor(c: CanvasItem, x: float, y: float, w: float, h: float, t: float) -> 
 	var low := Color("0c1815")
 	c.draw_polygon(PackedVector2Array([Vector2(x, y), Vector2(x + w, y), Vector2(x + w, y + h), Vector2(x, y + h)]),
 		PackedColorArray([top, top, low, low]))
-	var seed_x := int(x)
+	var seed_x := int(x + _cam)
 	var px := x + 10.0
 	while px < x + w - 6.0:
-		var k := int(px * 7.0 + seed_x) % 11
+		var k := int((px + _cam) * 7.0) % 11
 		var py := y + 16.0 + float(k) * 4.0
 		if py < y + h - 8.0:
 			c.draw_circle(Vector2(px, py), 3.0 + float(k % 3), Color(0.30, 0.38, 0.33, 0.55))
@@ -221,7 +226,7 @@ func _floor(c: CanvasItem, x: float, y: float, w: float, h: float, t: float) -> 
 	var moss := PackedVector2Array()
 	for i in n:
 		var lx := minf(x + i * 12.0, x + w)
-		var wave := sin((lx + seed_x) * 0.045) * 2.2
+		var wave := roundf(sin((minf(i * 12.0, w) + seed_x) * 0.045) * 2.2)
 		rim.append(Vector2(lx, y - 3.0 + wave))
 		moss.append(Vector2(lx, y - 5.0 + wave))
 	rim.append(Vector2(x + w, y + 12.0))
@@ -235,11 +240,11 @@ func _floor(c: CanvasItem, x: float, y: float, w: float, h: float, t: float) -> 
 	# swaying blades in three greens and the odd flower
 	var bx := x + 4.0
 	while bx < x + w - 4.0:
-		var k2 := int(bx * 3.0 + seed_x) % 9
+		var k2 := int((bx + _cam) * 3.0) % 9
 		var bh := 9.0 + float(k2) * 1.8
-		var sway := sin(t * 2.0 + bx * 0.05) * 3.0
+		var sway := roundf(sin(t * 2.0 + (bx + _cam) * 0.05) * 3.0)
 		var col: Color = [Color("6fbf55"), Color("4a9a45"), Color("93d86a")][k2 % 3]
-		var by := y - 4.0 + sin((bx + seed_x) * 0.045) * 2.2
+		var by := y - 4.0 + roundf(sin((bx - x + seed_x) * 0.045) * 2.2)
 		c.draw_colored_polygon(PackedVector2Array([Vector2(bx, by + 3.0), Vector2(bx + 3.5 + sway, by - bh), Vector2(bx + 7.0, by + 3.0)]), col)
 		if k2 == 5:
 			var fy := by - bh - 2.0

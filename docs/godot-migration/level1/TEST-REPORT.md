@@ -26,3 +26,8 @@ Feel, difficulty, sound, fun, real play time, real-tablet touch, web export in a
 - NOT verified: how it feels to play, sound quality (nobody has listened), difficulty with the longer sword, the real play time (the bot is a lower bound), touch on a tablet, the web export of the new level.
 - Third-party art: none added. Candidates are listed in ASSET-LOG.md, not downloaded. Rights remain UNKNOWN.
 - Bot after the polish pass: WON, 190 s (3.2 min, a lower bound), 4 deaths, 7/11 seeds. An earlier rerun was STUCK at x=44382: a pit floor with a solid crumble platform 64 px overhead and a 70 px wall, so nobody could climb out. Fix: crumbles can be jumped up through, the last crumble in that room is higher, and the generator now fails if both ends of a pit floor lack head room. A real player could have hit this trap too.
+
+## Scroll-invariance check (2026-12-14)
+Defect F1: grass, flowers, pebbles and brick joints were hashed from screen x, so they reshuffled while the camera scrolled.
+Tool: `godot/tools/scroll_diff.gd` compares two screenshots taken at camera positions a few pixels apart (`--at=2000` and `--at=2007`, 120 frames each) and measures the mismatch on grass-coloured pixels after the best horizontal shift. Pass is under 3 percent.
+Result: old renderer 29.3% mismatch (FAIL, shimmer confirmed); fixed renderer (world-anchored hashing, whole-pixel sway, sim time) 1.2% (PASS). It needs a display, so it is a local dev check, not part of CI. Still UNVERIFIED: how the grass looks in live motion to a human eye.
