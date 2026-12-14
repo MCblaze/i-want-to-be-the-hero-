@@ -1,0 +1,24 @@
+{
+  "cell": [
+    64,
+    48
+  ],
+  "columns": 2,
+  "fps": 0,
+  "frames": [
+    {
+      "clip": "static",
+      "name": "plank"
+    },
+    {
+      "clip": "static",
+      "name": "rope_rail"
+    }
+  ],
+  "loop": false,
+  "pivot": [
+    32,
+    26
+  ],
+  "rows": 1
+}

@@ -1,0 +1,28 @@
+{
+  "cell": [
+    64,
+    64
+  ],
+  "columns": 3,
+  "fps": 0,
+  "frames": [
+    {
+      "clip": "static",
+      "name": "body_a"
+    },
+    {
+      "clip": "static",
+      "name": "body_b"
+    },
+    {
+      "clip": "static",
+      "name": "body_c"
+    }
+  ],
+  "loop": false,
+  "pivot": [
+    0,
+    0
+  ],
+  "rows": 1
+}

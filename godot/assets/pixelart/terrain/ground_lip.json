@@ -1,0 +1,52 @@
+{
+  "cell": [
+    64,
+    32
+  ],
+  "columns": 9,
+  "fps": 0,
+  "frames": [
+    {
+      "clip": "static",
+      "name": "left_cap"
+    },
+    {
+      "clip": "static",
+      "name": "mid_a"
+    },
+    {
+      "clip": "static",
+      "name": "mid_b"
+    },
+    {
+      "clip": "static",
+      "name": "mid_c"
+    },
+    {
+      "clip": "static",
+      "name": "right_cap"
+    },
+    {
+      "clip": "static",
+      "name": "inner_corner"
+    },
+    {
+      "clip": "static",
+      "name": "outer_corner"
+    },
+    {
+      "clip": "static",
+      "name": "pit_edge_l"
+    },
+    {
+      "clip": "static",
+      "name": "pit_edge_r"
+    }
+  ],
+  "loop": false,
+  "pivot": [
+    32,
+    6
+  ],
+  "rows": 1
+}

@@ -1,0 +1,20 @@
+{
+  "cell": [
+    64,
+    16
+  ],
+  "columns": 1,
+  "fps": 0,
+  "frames": [
+    {
+      "clip": "static",
+      "name": "plank"
+    }
+  ],
+  "loop": false,
+  "pivot": [
+    32,
+    3
+  ],
+  "rows": 1
+}

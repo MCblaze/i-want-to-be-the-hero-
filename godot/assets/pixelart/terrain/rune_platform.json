@@ -1,0 +1,32 @@
+{
+  "cell": [
+    128,
+    32
+  ],
+  "columns": 4,
+  "fps": 5,
+  "frames": [
+    {
+      "clip": "glow",
+      "name": "glow_0"
+    },
+    {
+      "clip": "glow",
+      "name": "glow_1"
+    },
+    {
+      "clip": "glow",
+      "name": "glow_2"
+    },
+    {
+      "clip": "glow",
+      "name": "glow_3"
+    }
+  ],
+  "loop": true,
+  "pivot": [
+    64,
+    6
+  ],
+  "rows": 1
+}
