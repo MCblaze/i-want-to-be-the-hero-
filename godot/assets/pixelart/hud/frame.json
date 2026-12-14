@@ -1,0 +1,29 @@
+{
+  "cell": [
+    48,
+    48
+  ],
+  "columns": 1,
+  "fps": 0.0,
+  "frames": [
+    {
+      "clip": "frame",
+      "name": "frame"
+    }
+  ],
+  "loop": false,
+  "nine_patch": {
+    "bottom": 12,
+    "left": 12,
+    "right": 12,
+    "top": 12
+  },
+  "pivot": [
+    0,
+    0
+  ],
+  "rows": 1,
+  "text_safe": [
+    "0b1512"
+  ]
+}

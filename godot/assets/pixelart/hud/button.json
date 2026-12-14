@@ -1,0 +1,24 @@
+{
+  "cell": [
+    96,
+    96
+  ],
+  "columns": 2,
+  "fps": 0.0,
+  "frames": [
+    {
+      "clip": "idle",
+      "name": "idle"
+    },
+    {
+      "clip": "pressed",
+      "name": "pressed"
+    }
+  ],
+  "loop": false,
+  "pivot": [
+    48,
+    48
+  ],
+  "rows": 1
+}

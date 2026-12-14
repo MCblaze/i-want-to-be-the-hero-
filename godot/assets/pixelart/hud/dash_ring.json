@@ -1,0 +1,64 @@
+{
+  "cell": [
+    48,
+    48
+  ],
+  "columns": 12,
+  "fps": 0.0,
+  "frames": [
+    {
+      "clip": "fill",
+      "name": "step_0"
+    },
+    {
+      "clip": "fill",
+      "name": "step_1"
+    },
+    {
+      "clip": "fill",
+      "name": "step_2"
+    },
+    {
+      "clip": "fill",
+      "name": "step_3"
+    },
+    {
+      "clip": "fill",
+      "name": "step_4"
+    },
+    {
+      "clip": "fill",
+      "name": "step_5"
+    },
+    {
+      "clip": "fill",
+      "name": "step_6"
+    },
+    {
+      "clip": "fill",
+      "name": "step_7"
+    },
+    {
+      "clip": "fill",
+      "name": "step_8"
+    },
+    {
+      "clip": "fill",
+      "name": "step_9"
+    },
+    {
+      "clip": "fill",
+      "name": "step_10"
+    },
+    {
+      "clip": "fill",
+      "name": "step_11"
+    }
+  ],
+  "loop": false,
+  "pivot": [
+    24,
+    24
+  ],
+  "rows": 1
+}
