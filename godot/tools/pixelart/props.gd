@@ -420,7 +420,8 @@ func draw_crystal(L: Dictionary, cr: Array, s: float, strength: float, vein_idle
 	var ty: int = cr[4]
 	var rf: float = cr[5]
 	var ridge_base: float = float(x0) + float(x1 - x0) * rf
-	for y in range(ty, by + 1):
+	# bodies run on past the nominal base down to the cell bottom (y 47) so they merge with the bed
+	for y in range(ty, 48):
 		var t: float = float(y - ty) / float(by - ty)
 		var lx: float = float(tx) + (float(x0) - float(tx)) * t
 		var rx: float = float(tx) + (float(x1) - float(tx)) * t
@@ -446,10 +447,6 @@ func draw_crystal(L: Dictionary, cr: Array, s: float, strength: float, vein_idle
 					col = c("7a4f96")
 			if absf(float(x) + 0.5 - xr) < 0.8 and t > 0.12 and t < 0.8 and y % 2 == 0:
 				col = c("c9a8e0") if left else c("7a4f96")
-			if t > 0.8:
-				var dk: float = (t - 0.8) / 0.2
-				if dk > bayer(x, y) * 1.1:
-					col = c("3a2f33") if left else c("0b1512")
 			# pink pulse in the core
 			var f: float = 1.0 - t
 			var halfw: float = (rx - lx) * 0.5
@@ -457,7 +454,7 @@ func draw_crystal(L: Dictionary, cr: Array, s: float, strength: float, vein_idle
 				var d: float = absf(f - s)
 				var dx: float = absf(float(x) + 0.5 - xr)
 				var cw2: float = maxf(0.6, halfw * 0.42)
-				if d < 0.16 and dx <= cw2:
+				if d < 0.16 and dx <= cw2 and t < 0.9:
 					if d < 0.045 and dx <= cw2 * 0.6:
 						col = c("ffe0ee")
 					elif d < 0.09:
@@ -478,28 +475,40 @@ func draw_crystal(L: Dictionary, cr: Array, s: float, strength: float, vein_idle
 func dx_ok(x: int, xr: float) -> bool:
 	return absf(float(x) + 0.5 - xr) < 0.8
 
+func thorn_top(x: int) -> int:
+	# bed top edge; flat at both cell edges so neighbouring cells meet without a step
+	if x <= 3 or x >= 60:
+		return 41
+	return 40 + ((x * 5 + x / 3) % 4) / 2
+
 func draw_thorns(i: int, s: float, strength: float) -> void:
+	var L := {}
+	# crystal bed: faceted shards spanning the full cell width, same palette as the crystals
+	for x in range(0, 64):
+		var top: int = thorn_top(x)
+		for y in range(top, 48):
+			var col: Color = c("7a4f96") if ((x + y * 2) % 10) < 5 else c("4a2f63")
+			if y == top:
+				col = c("c9a8e0") if x % 3 != 0 else c("7a4f96")
+			elif y == top + 1 and ((x + y * 2) % 10) < 5 and x % 2 == 0:
+				col = c("c9a8e0")
+			put(L, x, y, col)
 	for cr in CRYSTALS:
-		var L := {}
 		var ss: float = s + float(cr[6])
 		draw_crystal(L, cr, ss, strength, strength == 0.0)
-		stamp(L, i)
-	# stone mound drawn over the crystal roots
-	var R := {}
-	for y in range(41, 47):
-		var u: float = float(y - 41) / 5.0
-		var hw: float = 29.0 * sqrt(maxf(0.0, 1.0 - pow(1.0 - u, 2.0) * 0.9))
-		for x in range(int(round(32.0 - hw)), int(round(32.0 + hw))):
-			var col: Color = stone_color(x, y, 3, 60, 41, 46)
-			if y == 41:
-				col = c("6b7d6e") if x < 30 else c("4a5d52")
-			if y >= 45:
-				col = c("2d4337") if (x + y) % 2 == 0 else c("14231f")
-			var h: int = hs(x, y, 4)
-			if y <= 42 and h % 4 == 0:
-				col = c("3f8a40") if h % 8 == 0 else c("52803a")
-			put(R, x, y, col)
-	stamp(R, i)
+	# grounding: the lower rows of bed and crystals deepen together, no separate line
+	for y in range(44, 48):
+		var dk: float = float(y - 43) / 5.0
+		for x in range(0, 64):
+			var p := Vector2i(x, y)
+			if not L.has(p) or dk <= bayer(x, y):
+				continue
+			var cur: Color = L[p]
+			if cur == c("7a4f96") or cur == c("c9a8e0"):
+				L[p] = c("4a2f63")
+			elif cur == c("4a2f63"):
+				L[p] = c("3a2f33")
+	stamp(L, i)
 
 func make_thorns() -> void:
 	new_sheet(64, 48, 5, 1)
