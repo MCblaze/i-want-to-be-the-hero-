@@ -436,3 +436,23 @@ func _test_level(manifest: Dictionary) -> void:
 	for i in 90:
 		s5.update(1.0 / 60.0, {"right": true})
 	_check(s5.player.x == x_a, "level: save_state/load_state replays identically")
+	# draft pixel-art sheets: every sheet loads, slices to its manifest, and a missing sheet is safe
+	var pix_ids := {"terrain": ["ground_lip", "grass_sway", "earth", "ledge", "crumble", "bridge", "rune_platform", "oneway"],
+		"props": ["lantern", "marshmallow", "hero_seed", "thorn_crystals", "flowers"], "hud": ["frame", "heart", "dash_ring", "seed_icon", "boss_plate", "button"]}
+	var all_load := true
+	for fam in pix_ids:
+		for id in pix_ids[fam]:
+			var ts := TileSheet.load_sheet(fam, id)
+			if not ts.ok or ts.count() == 0 or ts.tex.get_width() != ts.cell.x * ts.cols:
+				all_load = false
+	_check(all_load, "pixel sheets: terrain, props and hud sheets all load and match their manifest grid")
+	_check(not TileSheet.load_sheet("terrain", "no_such_sheet").ok, "pixel sheets: a missing sheet reports not-ok instead of crashing")
+	var lip := TileSheet.load_sheet("terrain", "ground_lip")
+	_check(lip.index_of("left_cap") == 0 and lip.src(1).position.x == 64.0, "pixel sheets: frames slice by manifest order")
+	_check(TileSheet.load_sheet("hud", "frame").nine.has("left"), "pixel sheets: the HUD frame carries its nine-patch margins")
+	var lr_t := LevelRenderer.new(null, null)
+	lr_t.enable_pixel_art(true)
+	_check(lr_t.S.size() == 15, "pixel sheets: the renderer loads all 15 wired sheets when the switch is on")
+	var lr_o := LevelRenderer.new(null, null)
+	lr_o.enable_pixel_art(false)
+	_check(lr_o.S.is_empty() and not lr_o.pix, "pixel sheets: with the switch off nothing loads, so the original art stays the default")

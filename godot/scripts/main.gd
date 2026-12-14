@@ -12,6 +12,7 @@ var lr: LevelRenderer
 var hitstop: float = 0.0
 var idle_t := 0.0  # seconds Logan has stood still: after a few he turns to the player and waves
 var wave_anim: HeroAnim
+var pixel_art := false  # `-- --pixel`: draft pixel-art sheets (F9 toggles); off by default
 var legacy := false  # `-- --legacy` plays the original 5100 px parity level
 var level_path := "res://levels/sunleaf_1.json"
 var sfx: Sfx
@@ -51,12 +52,15 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a == "--legacy":
 			legacy = true
+		elif a == "--pixel":
+			pixel_art = true
 	if legacy:
 		sim = GameSim.new(manifest)
 	else:
 		lsim = LevelSim.new(manifest, JSON.parse_string(FileAccess.get_file_as_string(level_path)))
 		sim = lsim
 		lr = LevelRenderer.new(bg, glow_tex)
+		lr.enable_pixel_art(pixel_art)
 	sfx = Sfx.new()
 	add_child(sfx)
 	sfx.rich = lsim != null
@@ -161,6 +165,12 @@ func _handle_cli() -> void:
 
 var _shot_path := ""
 var _shot_wait := 3
+
+
+func _unhandled_key_input(e: InputEvent) -> void:
+	if lr != null and e is InputEventKey and e.pressed and not e.echo and e.keycode == KEY_F9:
+		pixel_art = not pixel_art
+		lr.enable_pixel_art(pixel_art)
 
 
 func _process(_delta: float) -> void:

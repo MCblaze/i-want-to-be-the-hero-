@@ -27,6 +27,8 @@ var _wt := 0.0    # sim time for wind, never wall-clock
 var zone_sting := false  # set when a new zone starts; main plays the sting and clears it
 var _last_zone := ""
 var _last_cp := -1
+var pix := false          # draft pixel-art sheets on (`-- --pixel`, F9); off keeps the original vector art
+var S := {}               # sheet id -> TileSheet
 
 
 func _init(background: Texture2D, glow_texture: Texture2D) -> void:
@@ -42,6 +44,23 @@ func _init(background: Texture2D, glow_texture: Texture2D) -> void:
 		peaks.append({"x": i * 520.0, "h": 90.0 + r.randf() * 150.0, "w": 520.0})
 	for i in 160:
 		leaves.append({"x": r.randf() * 5200.0, "y": r.randf() * H, "p": r.randf() * TAU, "s": 2.0 + r.randf() * 3.0})
+
+
+## Load the draft sheets. Any sheet that fails to load stays out of S, and its element keeps the vector art.
+func enable_pixel_art(on: bool) -> void:
+	pix = on
+	if not on or not S.is_empty():
+		return
+	for e in [["terrain", "ground_lip"], ["terrain", "grass_sway"], ["terrain", "earth"], ["terrain", "ledge"], ["terrain", "crumble"],
+			["terrain", "bridge"], ["terrain", "rune_platform"], ["terrain", "oneway"], ["props", "lantern"], ["props", "marshmallow"],
+			["props", "hero_seed"], ["props", "thorn_crystals"], ["hud", "heart"], ["hud", "seed_icon"], ["hud", "frame"]]:
+		var sh := TileSheet.load_sheet(e[0], e[1])
+		if sh.ok:
+			S[e[1]] = sh
+
+
+func _has(id: String) -> bool:
+	return pix and S.has(id)
 
 
 func update(sim: LevelSim, dt: float) -> void:
@@ -142,6 +161,12 @@ func draw_terrain(c: CanvasItem, sim: LevelSim) -> void:
 
 
 func _stone(c: CanvasItem, x: float, y: float, w: float, h: float, moss: bool) -> void:
+	if h > 30.0 and _has("ground_lip") and _has("earth"):
+		_pix_ground(c, x, y, w, h)
+		return
+	if h <= 30.0 and _has("ledge"):
+		_pix_ledge(c, x, y, w, h)
+		return
 	var t := _wt
 	var wx := x + _cam  # world x of the left edge: all variation below derives from this, so scrolling never changes it
 	# body: warm grey-green stone, darker toward the bottom, irregular blocks
@@ -251,7 +276,73 @@ func _floor(c: CanvasItem, x: float, y: float, w: float, h: float, t: float) -> 
 	c.draw_texture_rect(glow, Rect2(x, y - 50.0, w, 70.0), false, Color(0.5, 0.9, 0.7, 0.10 + 0.04 * sin(t * 2.0)))
 
 
+## Pixel path: tiles are laid out from the platform's left edge (a world position), body variants hashed from the world column.
+func _pix_ground(c: CanvasItem, x: float, y: float, w: float, h: float) -> void:
+	var lip: TileSheet = S["ground_lip"]
+	var earth: TileSheet = S["earth"]
+	var wx := int(roundf(x)) + int(_cam)
+	var ry := 0.0
+	var row := 0
+	while ry < h - 26.0:
+		var rh := minf(64.0, h - 26.0 - ry)
+		var rx := 0.0
+		var col := 0
+		while rx < w:
+			var cw := minf(64.0, w - rx)
+			var v := _hash((wx / 64) + col + row * 31) % 3
+			var r := earth.src(v)
+			c.draw_texture_rect_region(earth.tex, Rect2(roundf(x + rx), roundf(y + 26.0 + ry), cw, rh), Rect2(r.position, Vector2(cw, rh)))
+			rx += 64.0
+			col += 1
+		ry += 64.0
+		row += 1
+	_pix_lip(c, lip, x, y - 6.0, w, wx)
+	_pix_blades(c, x, y, w, wx)
+
+
+func _hash(i: int) -> int:
+	return absi((i * 73856093) ^ (i >> 3) * 19349663) >> 4
+
+
+func _pix_lip(c: CanvasItem, lip: TileSheet, x: float, ty: float, w: float, wx: int) -> void:
+	var n := int(ceil(w / 64.0))
+	for i in range(1, n):
+		var wc := (wx / 64) + i
+		var v := 1 + _hash(wc) % 3
+		lip.draw_tl(c, v, x + i * 64.0, ty)
+	lip.draw_tl(c, 0, x, ty)
+	if w > 64.0:
+		lip.draw_tl(c, 4, x + w - 64.0, ty)
+
+
+func _pix_blades(c: CanvasItem, x: float, y: float, w: float, wx: int) -> void:
+	if not S.has("grass_sway"):
+		return
+	var g: TileSheet = S["grass_sway"]
+	var n := int(ceil(w / 64.0))
+	for i in n:
+		var ph := (((wx / 64) + i) * 5) % 4
+		var f := (int(floor(_wt * g.fps)) + ph) % 4
+		g.draw_at(c, f, x + i * 64.0 + 32.0, y)
+
+
+func _pix_ledge(c: CanvasItem, x: float, y: float, w: float, h: float) -> void:
+	var led: TileSheet = S["ledge"]
+	var n := int(ceil(w / 64.0))
+	for i in range(1, n):
+		led.draw_at(c, 1, x + i * 64.0 + 32.0, y)
+	led.draw_at(c, 0, x + 32.0, y)
+	if w > 64.0:
+		led.draw_at(c, 2, x + w - 32.0, y)
+
+
 func _plank(c: CanvasItem, x: float, y: float, w: float) -> void:
+	if _has("oneway"):
+		var o: TileSheet = S["oneway"]
+		var k := int(ceil(w / 64.0))
+		for i in k:
+			o.draw_at(c, 0, x + minf(i * 64.0, maxf(0.0, w - 64.0)) + 32.0, y)
+		return
 	c.draw_rect(Rect2(x, y, w, 9.0), Color("8a6a3e"))
 	c.draw_rect(Rect2(x, y, w, 3.0), Color("b08a50"))
 	c.draw_rect(Rect2(x, y + 9.0, w, 2.0), Color(0, 0, 0, 0.3))
@@ -260,6 +351,12 @@ func _plank(c: CanvasItem, x: float, y: float, w: float) -> void:
 
 
 func _slab(c: CanvasItem, x: float, y: float, w: float, h: float, t: float) -> void:
+	if _has("rune_platform"):
+		var rs: TileSheet = S["rune_platform"]
+		var k := int(ceil(w / 128.0))
+		for i in k:
+			rs.draw_at(c, rs.anim_index(t), x + minf(i * 128.0, maxf(0.0, w - 128.0)) + 64.0, y)
+		return
 	c.draw_rect(Rect2(x, y, w, h), Color("34503f"))
 	c.draw_rect(Rect2(x, y, w, 6.0), Color("7fb86a"))
 	c.draw_rect(Rect2(x, y + h - 5.0, w, 5.0), Color("1f3328"))
@@ -276,6 +373,13 @@ func _crumble(c: CanvasItem, x: float, p: LevelSim.LPlat, t: float) -> void:
 			c.draw_rect(Rect2(x, p.y, p.w, p.h), Color(0.6, 0.8, 0.6, 0.15), false, 2.0)
 		return
 	var sh := sin(t * 70.0) * 2.0 if p.state == "shaking" else 0.0
+	if _has("crumble"):
+		var cs: TileSheet = S["crumble"]
+		var f := 1 if p.state == "shaking" else 0
+		var k := int(ceil(p.w / 128.0))
+		for i in k:
+			cs.draw_at(c, f, x + roundf(sh) + minf(i * 128.0, maxf(0.0, p.w - 128.0)) + 64.0, p.y)
+		return
 	c.draw_rect(Rect2(x + sh, p.y, p.w, p.h), Color("4d5a46"))
 	c.draw_rect(Rect2(x + sh, p.y, p.w, 6.0), Color("93a064"))
 	c.draw_line(Vector2(x + sh + p.w * 0.3, p.y), Vector2(x + sh + p.w * 0.45, p.y + p.h), Color(0.05, 0.1, 0.08, 0.7), 2.0)
@@ -286,6 +390,12 @@ func _bridge(c: CanvasItem, x: float, p: LevelSim.LPlat, t: float) -> void:
 	if p.state == "fallen":
 		return
 	var sh := sin(t * 60.0) * 2.0 if p.state == "shaking" else 0.0
+	if _has("bridge"):
+		var bs: TileSheet = S["bridge"]
+		var k := int(ceil(p.w / 64.0))
+		for i in k:
+			bs.draw_at(c, 0, x + roundf(sh) + minf(i * 64.0, maxf(0.0, p.w - 64.0)) + 32.0, p.y)
+		return
 	c.draw_rect(Rect2(x + sh, p.y, p.w - 2.0, p.h), Color("7a5a34"))
 	c.draw_rect(Rect2(x + sh, p.y, p.w - 2.0, 4.0), Color("a98350"))
 	c.draw_rect(Rect2(x + sh, p.y + p.h - 3.0, p.w - 2.0, 3.0), Color(0, 0, 0, 0.3))
@@ -311,6 +421,13 @@ func draw_hazards(c: CanvasItem, sim: LevelSim) -> void:
 		var step: float = h.w / count
 		var pulse := 0.5 + 0.5 * sin(t * 2.4 + h.x * 0.01)
 		c.draw_texture_rect(glow, Rect2(x - 20.0, h.y - 24.0, h.w + 40.0, h.h + 50.0), false, Color(0.95, 0.25, 0.45, 0.16 + 0.10 * pulse))
+		if _has("thorn_crystals"):
+			var th: TileSheet = S["thorn_crystals"]
+			var k := maxi(1, int(ceil(h.w / 64.0)))
+			var f := 0 if fposmod(t * 1.2 + h.x * 0.003, 2.0) > 0.5 else 1 + int(fposmod(t * 8.0, 4.0))
+			for i in k:
+				th.draw_at(c, f, x + minf(i * 64.0, maxf(0.0, h.w - 64.0)) + 32.0, h.y + h.h)
+			continue
 		for i in count:
 			var bx := x + i * step
 			var tall := 1.0 + 0.35 * float((i * 5) % 3) / 2.0
@@ -342,6 +459,10 @@ func draw_props(c: CanvasItem, sim: LevelSim) -> void:
 			continue
 		var y3: float = sd.y + sin(t * 2.5 + sd.x) * 4.0
 		c.draw_texture_rect(glow, Rect2(x3 - 30.0, y3 - 30.0, 82.0, 82.0), false, Color(1.0, 0.85, 0.3, 0.55))
+		if _has("hero_seed"):
+			var hs: TileSheet = S["hero_seed"]
+			hs.draw_at(c, hs.anim_index(t), x3 + 11.0, roundf(y3) + 24.0)
+			continue
 		c.draw_colored_polygon(PackedVector2Array([Vector2(x3 + 11, y3), Vector2(x3 + 22, y3 + 11), Vector2(x3 + 11, y3 + 24), Vector2(x3, y3 + 11)]), Color("ffd15c"))
 		c.draw_colored_polygon(PackedVector2Array([Vector2(x3 + 11, y3 + 3), Vector2(x3 + 17, y3 + 11), Vector2(x3 + 11, y3 + 18), Vector2(x3 + 5, y3 + 11)]), Color("fff4a8"))
 	for sh in sim.shots:
@@ -353,6 +474,15 @@ func draw_props(c: CanvasItem, sim: LevelSim) -> void:
 ## The three new enemies, drawn from primitives (the approved sprites are only for the originals).
 ## A big dreamy marshmallow pad: squashes when bounced on, wobbles back, with a sleepy face.
 func _marshmallow(c: CanvasItem, cx: float, base_y: float, sq: float, t: float) -> void:
+	if _has("marshmallow"):
+		var ms: TileSheet = S["marshmallow"]
+		var f := 0
+		if sq > 0.6:
+			f = 1
+		elif sq > 0.0:
+			f = 3 + int(floor((1.0 - sq) * 3.99))
+		ms.draw_at(c, f, cx, base_y + 2.0)
+		return
 	var wob := sin(t * 2.0) * 0.02
 	var sy := 1.0 - 0.46 * sq + (0.14 * sin(sq * 9.0) * sq if sq > 0.0 else wob)
 	var sx := 1.0 + 0.30 * sq
@@ -386,6 +516,12 @@ func _marshmallow(c: CanvasItem, cx: float, base_y: float, sq: float, t: float) 
 
 ## Checkpoint: a stone post with a hanging lantern; the flame wakes with a burst when it is lit.
 func _lantern(c: CanvasItem, x: float, y: float, lit: bool, t: float, idx: int) -> void:
+	if _has("lantern"):
+		var ls: TileSheet = S["lantern"]
+		if lit:
+			c.draw_texture_rect(glow, Rect2(x + 2.0 - 90.0, y - 56.0 - 90.0, 180.0, 180.0), false, Color(1.0, 0.78, 0.35, 0.40 + 0.1 * sin(t * 9.0 + idx)))
+		ls.draw_at(c, ls.anim_index(t + idx * 0.13, 1, 4) if lit else 0, x, y)
+		return
 	c.draw_rect(Rect2(x - 5.0, y - 92.0, 10.0, 92.0), Color("3a4a3c"))
 	c.draw_rect(Rect2(x - 12.0, y - 8.0, 24.0, 8.0), Color("2b3a2e"))
 	c.draw_line(Vector2(x, y - 92.0), Vector2(x + 26.0, y - 92.0), Color("3a4a3c"), 5.0)
@@ -523,6 +659,9 @@ func _leaf(c: CanvasItem, p: Vector2, ang: float, size: float, col: Color) -> vo
 
 ## Carved-leaf panel: dark glass body, gold double border, chamfered corners with a small leaf at each corner.
 func frame(c: CanvasItem, r: Rect2, alpha: float = 1.0) -> void:
+	if _has("frame"):
+		S["frame"].draw_nine(c, r, Color(1, 1, 1, alpha))
+		return
 	var pts := _chamfer(r, 10.0)
 	c.draw_colored_polygon(pts, Color(PANEL, PANEL.a * alpha))
 	c.draw_colored_polygon(_chamfer(Rect2(r.position.x + 3, r.position.y + 3, r.size.x - 6, 12.0), 6.0), Color(1, 1, 1, 0.05 * alpha))
@@ -540,6 +679,9 @@ func frame(c: CanvasItem, r: Rect2, alpha: float = 1.0) -> void:
 
 
 func _heart(c: CanvasItem, p: Vector2, sz: float, full: bool, pulse: float) -> void:
+	if _has("heart"):
+		S["heart"].draw_at(c, 0 if full else 1, p.x, p.y + sz * 0.1)
+		return
 	var s := sz * (1.0 + 0.12 * pulse)
 	var col := Color("ff5a6e") if full else Color("3a2f33")
 	if full:
@@ -554,6 +696,10 @@ func _heart(c: CanvasItem, p: Vector2, sz: float, full: bool, pulse: float) -> v
 
 
 func _seed_icon(c: CanvasItem, p: Vector2, t: float) -> void:
+	if _has("seed_icon"):
+		var si: TileSheet = S["seed_icon"]
+		si.draw_at(c, si.anim_index(t), p.x, p.y)
+		return
 	c.draw_texture_rect(glow, Rect2(p.x - 20, p.y - 20, 40, 40), false, Color(1.0, 0.85, 0.35, 0.45 + 0.2 * sin(t * 3.0)))
 	c.draw_colored_polygon(PackedVector2Array([p + Vector2(0, -11), p + Vector2(8, 0), p + Vector2(0, 11), p + Vector2(-8, 0)]), GOLD)
 	c.draw_colored_polygon(PackedVector2Array([p + Vector2(0, -11), p + Vector2(8, 0), p + Vector2(0, 0)]), Color("fff3b0"))

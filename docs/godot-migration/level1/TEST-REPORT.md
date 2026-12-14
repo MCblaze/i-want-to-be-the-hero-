@@ -31,3 +31,13 @@ Feel, difficulty, sound, fun, real play time, real-tablet touch, web export in a
 Defect F1: grass, flowers, pebbles and brick joints were hashed from screen x, so they reshuffled while the camera scrolled.
 Tool: `godot/tools/scroll_diff.gd` compares two screenshots taken at camera positions a few pixels apart (`--at=2000` and `--at=2007`, 120 frames each) and measures the mismatch on grass-coloured pixels after the best horizontal shift. Pass is under 3 percent.
 Result: old renderer 29.3% mismatch (FAIL, shimmer confirmed); fixed renderer (world-anchored hashing, whole-pixel sway, sim time) 1.2% (PASS). It needs a display, so it is a local dev check, not part of CI. Still UNVERIFIED: how the grass looks in live motion to a human eye.
+
+## Pixel-art sheets wired behind a switch (draft)
+- `godot/scripts/tile_sheet.gd` slices a sheet by its manifest and draws whole pixels at 1:1 (nine-patch and world-anchored tiling included).
+- `LevelRenderer.enable_pixel_art(true)` swaps in: ground lip + earth + grass sway, ledges, one-way planks, crumble, bridge, rune platform,
+  marshmallow, lantern, Hero Seed, thorn crystals, hearts, seed icon, HUD frame. Off by default; `-- --pixel` or F9 turns it on. A sheet that fails to load keeps the vector art.
+- NOT yet wired: creatures (spitter, diver, pup), VFX sheets, dash ring, boss plate, buttons, flowers.
+- Suite: 193 checks, 0 failures (6 new for the loader and the switch). Sim code untouched, so parity and bot results are unchanged (bot NOT re-run after this commit).
+- scroll_diff: INCONCLUSIVE for pixel mode. At --at=2000/2007 both modes give shift 0 (camera did not differ), 3.6% vector vs 4.7% pixel from animated actors; at 6000/6030 both fail (56% vector, 78% pixel) because
+  the strip crosses pit geometry. Tile choice is world-anchored by construction (hash of platform world x), but a clean measurement is still owed.
+- Seen by eye: ground reads as bricks with a grass lip, planks and thorns look pixel-art; hearts are small, lantern thin, seed edge-on frame thin, marshmallow still a dome. Judgement is the Creative Director's.
