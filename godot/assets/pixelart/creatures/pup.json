@@ -1,0 +1,83 @@
+{
+  "cell": [
+    96,
+    96
+  ],
+  "columns": 4,
+  "fps": {
+    "die": 8,
+    "guard": 6,
+    "hurt": 10,
+    "walk": 10
+  },
+  "frames": [
+    {
+      "clip": "walk",
+      "name": "walk_0"
+    },
+    {
+      "clip": "walk",
+      "name": "walk_1"
+    },
+    {
+      "clip": "walk",
+      "name": "walk_2"
+    },
+    {
+      "clip": "walk",
+      "name": "walk_3"
+    },
+    {
+      "clip": "walk",
+      "name": "walk_4"
+    },
+    {
+      "clip": "walk",
+      "name": "walk_5"
+    },
+    {
+      "clip": "guard",
+      "name": "guard_0"
+    },
+    {
+      "clip": "guard",
+      "name": "guard_1"
+    },
+    {
+      "clip": "hurt",
+      "name": "hurt_0"
+    },
+    {
+      "clip": "hurt",
+      "name": "hurt_1"
+    },
+    {
+      "clip": "die",
+      "name": "die_0"
+    },
+    {
+      "clip": "die",
+      "name": "die_1"
+    },
+    {
+      "clip": "die",
+      "name": "die_2"
+    },
+    {
+      "clip": "die",
+      "name": "die_3"
+    }
+  ],
+  "loop": {
+    "die": false,
+    "guard": true,
+    "hurt": false,
+    "walk": true
+  },
+  "pivot": [
+    48,
+    88
+  ],
+  "rows": 4,
+  "source": "authored procedurally by Claude workers, no external source; rights UNKNOWN"
+}

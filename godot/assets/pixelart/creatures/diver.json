@@ -1,0 +1,93 @@
+{
+  "cell": [
+    96,
+    96
+  ],
+  "columns": 4,
+  "fps": {
+    "die": 10,
+    "drop": 12,
+    "hang": 10,
+    "rest": 6,
+    "tell": 12
+  },
+  "frames": [
+    {
+      "clip": "hang",
+      "name": "hang_0"
+    },
+    {
+      "clip": "hang",
+      "name": "hang_1"
+    },
+    {
+      "clip": "hang",
+      "name": "hang_2"
+    },
+    {
+      "clip": "hang",
+      "name": "hang_3"
+    },
+    {
+      "clip": "tell",
+      "name": "tell_0"
+    },
+    {
+      "clip": "tell",
+      "name": "tell_1"
+    },
+    {
+      "clip": "tell",
+      "name": "tell_2"
+    },
+    {
+      "clip": "drop",
+      "name": "drop_0"
+    },
+    {
+      "clip": "drop",
+      "name": "drop_1"
+    },
+    {
+      "clip": "rest",
+      "name": "rest_0"
+    },
+    {
+      "clip": "rest",
+      "name": "rest_1"
+    },
+    {
+      "clip": "rest",
+      "name": "rest_2"
+    },
+    {
+      "clip": "die",
+      "name": "die_0"
+    },
+    {
+      "clip": "die",
+      "name": "die_1"
+    },
+    {
+      "clip": "die",
+      "name": "die_2"
+    },
+    {
+      "clip": "die",
+      "name": "die_3"
+    }
+  ],
+  "loop": {
+    "die": false,
+    "drop": true,
+    "hang": true,
+    "rest": false,
+    "tell": false
+  },
+  "pivot": [
+    48,
+    0
+  ],
+  "rows": 4,
+  "source": "authored procedurally by Claude workers, no external source; rights UNKNOWN"
+}
