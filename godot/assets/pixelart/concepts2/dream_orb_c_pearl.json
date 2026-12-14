@@ -1,0 +1,29 @@
+{
+	"cell": [
+		64,
+		64
+	],
+	"columns": 3,
+	"fps": 0,
+	"frames": [
+		{
+			"clip": "idle",
+			"name": "idle"
+		},
+		{
+			"clip": "lit",
+			"name": "lit"
+		},
+		{
+			"clip": "burst",
+			"name": "burst"
+		}
+	],
+	"loop": false,
+	"pivot": [
+		32,
+		32
+	],
+	"provenance": "authored procedurally by a Claude worker, no external source; rights UNKNOWN",
+	"rows": 1
+}
