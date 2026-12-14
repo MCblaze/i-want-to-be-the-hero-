@@ -87,9 +87,6 @@ func draw_background(c: CanvasItem, sim: LevelSim) -> void:
 	var sx := clampf(cam / maxf(1.0, sim.world_width - W), 0.0, 1.0) * (bg.get_width() - src_w)
 	c.draw_texture_rect_region(bg, Rect2(0, 0, W, H), Rect2(sx, 0, src_w, bg.get_height()))
 	var g := grade(sim)
-	# second, closer copy of the scene drifting faster and a little larger gives real depth (no flat shapes)
-	var sx2 := clampf(cam / maxf(1.0, sim.world_width - W), 0.0, 1.0) * (bg.get_width() - src_w * 0.8)
-	c.draw_texture_rect_region(bg, Rect2(-40, -20, W + 80.0, H + 40.0), Rect2(sx2, bg.get_height() * 0.12, src_w * 0.8, bg.get_height() * 0.88), Color(1, 1, 1, 0.34))
 	# light shafts
 	for i in 7:
 		var lx := fposmod(i * 410.0 - cam * 0.30 + sin(t * 0.2 + i) * 20.0, W + 400.0) - 200.0
@@ -243,14 +240,14 @@ func _floor(c: CanvasItem, x: float, y: float, w: float, h: float, t: float) -> 
 		var k2 := int((bx + _cam) * 3.0) % 9
 		var bh := 9.0 + float(k2) * 1.8
 		var sway := roundf(sin(t * 2.0 + (bx + _cam) * 0.05) * 3.0)
-		var col: Color = [Color("6fbf55"), Color("4a9a45"), Color("93d86a")][k2 % 3]
+		var col: Color = [Color("4f8f45"), Color("3b7a3b"), Color("6aa555")][k2 % 3]
 		var by := y - 4.0 + roundf(sin((bx - x + seed_x) * 0.045) * 2.2)
 		c.draw_colored_polygon(PackedVector2Array([Vector2(bx, by + 3.0), Vector2(bx + 3.5 + sway, by - bh), Vector2(bx + 7.0, by + 3.0)]), col)
 		if k2 == 5:
 			var fy := by - bh - 2.0
 			c.draw_line(Vector2(bx + 3.0, by), Vector2(bx + 3.0 + sway * 0.6, fy), Color("3f8a40"), 1.5)
-			c.draw_circle(Vector2(bx + 3.0 + sway * 0.6, fy), 3.0, [Color("ffd15c"), Color("ff9ec4"), Color("fff0c2")][(k2 + int(bx)) % 3])
-		bx += 9.0
+			c.draw_circle(Vector2(bx + 3.0 + sway * 0.6, fy), 3.0, [Color("ffd15c"), Color("ff9ec4"), Color("fff0c2")][(k2 + int(bx + _cam)) % 3])
+		bx += 16.0
 	c.draw_texture_rect(glow, Rect2(x, y - 50.0, w, 70.0), false, Color(0.5, 0.9, 0.7, 0.10 + 0.04 * sin(t * 2.0)))
 
 
@@ -488,19 +485,6 @@ func draw_extras(c: CanvasItem, sim: LevelSim) -> void:
 func draw_foreground(c: CanvasItem, sim: LevelSim) -> void:
 	var cam := sim.camera_x
 	var t := sim.level_time
-	# soft hanging fronds at the top: thin curved leaves with a mid-rib, translucent, swaying; never a solid blob
-	for i in 9:
-		var x := fposmod(i * 230.0 - cam * 1.2, W + 460.0) - 230.0
-		var len := 70.0 + fmod(i * 41.0, 60.0)
-		var sw := sin(t * 0.9 + i * 1.3) * 10.0
-		for j in 4:
-			var ang := -0.55 + j * 0.37
-			var tip := Vector2(x + sin(ang) * len + sw, -6.0 + cos(ang) * len)
-			var mid := Vector2(x + sin(ang) * len * 0.5 + sw * 0.4, -6.0 + cos(ang) * len * 0.5)
-			var nrm := Vector2(cos(ang), -sin(ang)) * 9.0
-			var shade := 0.10 + 0.04 * j
-			c.draw_colored_polygon(PackedVector2Array([Vector2(x, -6.0), mid + nrm, tip, mid - nrm]), Color(0.05 + shade, 0.20 + shade, 0.12 + shade * 0.5, 0.55))
-			c.draw_line(Vector2(x, -6.0), tip, Color(0.45, 0.75, 0.40, 0.35), 1.5)
 	# low foreground grass tufts at the bottom edge
 	for i in 18:
 		var gx := fposmod(i * 150.0 - cam * 1.3, W + 300.0) - 150.0
