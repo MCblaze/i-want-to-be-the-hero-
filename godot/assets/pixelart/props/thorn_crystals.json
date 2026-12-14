@@ -1,0 +1,37 @@
+{
+	"cell": [
+		64,
+		48
+	],
+	"columns": 5,
+	"fps": 8,
+	"frames": [
+		{
+			"clip": "idle",
+			"name": "idle"
+		},
+		{
+			"clip": "pulse",
+			"name": "pulse_1"
+		},
+		{
+			"clip": "pulse",
+			"name": "pulse_2"
+		},
+		{
+			"clip": "pulse",
+			"name": "pulse_3"
+		},
+		{
+			"clip": "pulse",
+			"name": "pulse_4"
+		}
+	],
+	"loop": true,
+	"pivot": [
+		32,
+		47
+	],
+	"provenance": "authored procedurally by a Claude worker, no external source; rights UNKNOWN",
+	"rows": 1
+}

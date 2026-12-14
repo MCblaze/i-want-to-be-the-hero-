@@ -1,0 +1,26 @@
+{
+  "cell": [
+    160,
+    32
+  ],
+  "columns": 1,
+  "fps": 0.0,
+  "frames": [
+    {
+      "clip": "plate",
+      "name": "plate"
+    }
+  ],
+  "loop": false,
+  "nine_patch": {
+    "bottom": 12,
+    "left": 12,
+    "right": 12,
+    "top": 12
+  },
+  "pivot": [
+    80,
+    16
+  ],
+  "rows": 1
+}

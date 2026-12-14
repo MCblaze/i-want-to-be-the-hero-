@@ -29,3 +29,6 @@ Original AI-generated sources using Codex built-in image generation: SunleafRune
 
 ### Logan wand and audio finish — 17 September 2026
 Logan-wand.png is original AI-assisted production artwork generated with OpenAI image generation using the existing project character as reference. Sixteen individually bounded frames preserve the transparent source. Dedicated hurt/victory/dash poses remain provisional. Seven original procedural WAVs and reproducible generator, manifest and technical checks are retained in docs/audio/sunleaf-finish. These sources are integrated but do not constitute client art or listening approval.
+
+### Level 1 revamp — December 2026
+The revamped Sunleaf level (`godot/levels/sunleaf_1.json`, `godot/scripts/level_renderer.gd`) uses no new image files. Terrain, props, the three new enemies, light shafts, mist and foliage are drawn from code primitives over the existing `sunleaf-ruins.png` background; characters use the existing sprites. Rights of the underlying existing art remain UNKNOWN as stated above. Proposed generated art is described in `docs/godot-migration/level1/ART-BRIEFS.md` and was NOT generated.

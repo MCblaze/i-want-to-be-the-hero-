@@ -1,0 +1,40 @@
+{
+  "cell": [
+    64,
+    64
+  ],
+  "columns": 6,
+  "fps": 14,
+  "frames": [
+    {
+      "clip": "poof",
+      "name": "poof_0"
+    },
+    {
+      "clip": "poof",
+      "name": "poof_1"
+    },
+    {
+      "clip": "poof",
+      "name": "poof_2"
+    },
+    {
+      "clip": "poof",
+      "name": "poof_3"
+    },
+    {
+      "clip": "poof",
+      "name": "poof_4"
+    },
+    {
+      "clip": "poof",
+      "name": "poof_5"
+    }
+  ],
+  "loop": false,
+  "pivot": [
+    32,
+    34
+  ],
+  "rows": 1
+}

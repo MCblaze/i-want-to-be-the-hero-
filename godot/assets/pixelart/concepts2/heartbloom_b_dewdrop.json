@@ -1,0 +1,29 @@
+{
+	"cell": [
+		48,
+		48
+	],
+	"columns": 3,
+	"fps": 0,
+	"frames": [
+		{
+			"clip": "bud",
+			"name": "bud"
+		},
+		{
+			"clip": "open",
+			"name": "open"
+		},
+		{
+			"clip": "collect",
+			"name": "collect"
+		}
+	],
+	"loop": false,
+	"pivot": [
+		24,
+		46
+	],
+	"provenance": "authored procedurally by a Claude worker, no external source; rights UNKNOWN",
+	"rows": 1
+}

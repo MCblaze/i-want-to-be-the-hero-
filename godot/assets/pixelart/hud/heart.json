@@ -1,0 +1,36 @@
+{
+  "cell": [
+    32,
+    32
+  ],
+  "columns": 5,
+  "fps": 8.0,
+  "frames": [
+    {
+      "clip": "full",
+      "name": "full"
+    },
+    {
+      "clip": "empty",
+      "name": "empty"
+    },
+    {
+      "clip": "break",
+      "name": "break_1"
+    },
+    {
+      "clip": "break",
+      "name": "break_2"
+    },
+    {
+      "clip": "break",
+      "name": "break_3"
+    }
+  ],
+  "loop": false,
+  "pivot": [
+    16,
+    16
+  ],
+  "rows": 1
+}

@@ -1,0 +1,33 @@
+{
+	"cell": [
+		32,
+		32
+	],
+	"columns": 4,
+	"fps": 8,
+	"frames": [
+		{
+			"clip": "spin",
+			"name": "spin_1"
+		},
+		{
+			"clip": "spin",
+			"name": "spin_2"
+		},
+		{
+			"clip": "spin",
+			"name": "spin_3"
+		},
+		{
+			"clip": "spin",
+			"name": "spin_4"
+		}
+	],
+	"loop": true,
+	"pivot": [
+		16,
+		30
+	],
+	"provenance": "authored procedurally by a Claude worker, no external source; rights UNKNOWN",
+	"rows": 1
+}

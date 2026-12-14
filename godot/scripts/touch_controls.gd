@@ -137,7 +137,9 @@ func _draw_controls() -> void:
 			base = Color(232 / 255.0, 93 / 255.0, 63 / 255.0, 0.82)
 		draw_circle(c + Vector2(0, 4), r, Color(0, 0, 0, 0.35))
 		draw_circle(c, r, base)
-		draw_arc(c, r - 1.5, 0.0, TAU, 48, Color(1, 1, 1, 0.7), 3.0, true)
+		draw_circle(c + Vector2(0, -r * 0.28), r * 0.62, Color(1, 1, 1, 0.09))  # top highlight, so the button looks domed
+		draw_arc(c, r - 1.5, 0.0, TAU, 48, Color(1.0, 0.82, 0.36, 0.9), 3.0, true)  # gold rim to match the HUD frame
+		draw_arc(c, r - 7.0, 0.0, TAU, 48, Color(1, 1, 1, 0.25), 1.5, true)
 		if id == "left" or id == "right":
 			var s := 1.0 if id == "left" else -1.0  # arrow tip points the way the hero moves
 			draw_colored_polygon(PackedVector2Array([c + Vector2(-12 * s, 0), c + Vector2(10 * s, -16), c + Vector2(10 * s, 16)]), Color.WHITE)

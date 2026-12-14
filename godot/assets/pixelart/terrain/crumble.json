@@ -1,0 +1,28 @@
+{
+  "cell": [
+    128,
+    32
+  ],
+  "columns": 3,
+  "fps": 0,
+  "frames": [
+    {
+      "clip": "static",
+      "name": "whole"
+    },
+    {
+      "clip": "static",
+      "name": "cracked"
+    },
+    {
+      "clip": "static",
+      "name": "falling_chunks"
+    }
+  ],
+  "loop": false,
+  "pivot": [
+    64,
+    3
+  ],
+  "rows": 1
+}

@@ -11,6 +11,13 @@ Test runner choice: the plain headless GDScript runner is kept. It needs no add-
 `Godot_v4.8-stable_win64_console.exe --headless --path godot --script res://tests/run_tests.gd` (exit code 0 = pass).
 The parity tests replay 5 scripted/fuzzed scenarios and compare player, enemy and boss state, animation frames and sound events with traces recorded from the web build's real `web/game.js`. Regenerate the traces with `node tools/gen-parity-trace.cjs`.
 
+## Level 1 (revamped)
+The game now starts the data-driven Sunleaf level (`godot/levels/sunleaf_1.json`, 37 rooms, 47,360 px, six zones). `-- --legacy` plays the original 5,100 px level (the parity fixture).
+- Generate: `node tools/gen-level.cjs` (also runs the static fairness checks).
+- Playtest bot: `godot --headless --path godot --script res://tools/level_bot.gd -- --max-min=25` (`--start-room=N`, `--debug`, `--trace`). Prints WON/STUCK and per-room times; a lower bound on play time.
+- Screenshot a spot: `-- --screenshot=out.png --scene-state=playing --at=<world x> --frames=40`.
+- Docs: `docs/godot-migration/level1/` (RESEARCH, LEVEL-SPEC, ART-BRIEFS, TEST-REPORT, LESSONS, LEVEL-TEMPLATE).
+
 ## Animation viewer
 `scenes/viewer.tscn` + `scripts/anim_viewer.gd` port `web/animation-preview.*`: every clip of Logan, Thornling or the Mossback Guardian plays in its own card (loop/action badge, note), with Pause/Play, Flip and ¼×/½×/1×/2× speed. A finished action clip holds its last pose for 0.55 s, then restarts, as on the web page. Open it from the title screen with V (Esc or the Back button returns), or run it directly: `Godot_v4.8-stable_win64.exe --path godot res://scenes/viewer.tscn`. On touch devices the title screen also shows an "Animation viewer" button. Screenshot hook: `-- --character=<id> --screenshot=<path>`.
 

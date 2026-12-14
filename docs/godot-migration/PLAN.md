@@ -30,3 +30,6 @@ Goal: a clean Godot 4 project at feature parity, ready for the gameplay revamp. 
 - Notion: https://app.notion.com/p/435a2b7d211481fb9294e72eaf03e9fa (private draft)
 - Figma: https://www.figma.com/design/f3MS0thjf75GeMqRMKZ0Cu (30 images: 3 characters, 4 enemies/boss, 12 environment, 7 UI/props, 4 concept art; every frame labelled rights UNKNOWN)
 - Google Drive: https://drive.google.com/drive/folders/1BT7VhxhwnrLwtz9gfx-m_3lCUydB1KI4 (subfolders: art-source, audio, reference, exports, migration-notes; only `reference` holds files so far: the 4 concept-art PNGs)
+
+## Level 1 revamp status (December 2026)
+Branch `feat/level1-revamp`: research, spec, generator, `LevelSim`, bot, renderer and 12 checks done; see `docs/godot-migration/level1/`. Still needs the Creative Director's play-test (feel, sound, fun, real play time against the 15 minute target, touch on a real tablet) and art decisions (`ART-BRIEFS.md`).

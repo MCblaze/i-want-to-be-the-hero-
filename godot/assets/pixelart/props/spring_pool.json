@@ -1,0 +1,53 @@
+{
+	"cell": [
+		128,
+		48
+	],
+	"clips": {
+		"ripple": {
+			"loop": true
+		},
+		"splash": {
+			"loop": false
+		}
+	},
+	"columns": 6,
+	"fps": 6,
+	"frames": [
+		{
+			"clip": "ripple",
+			"name": "ripple_1"
+		},
+		{
+			"clip": "ripple",
+			"name": "ripple_2"
+		},
+		{
+			"clip": "ripple",
+			"name": "ripple_3"
+		},
+		{
+			"clip": "ripple",
+			"name": "ripple_4"
+		},
+		{
+			"clip": "splash",
+			"name": "splash_1"
+		},
+		{
+			"clip": "splash",
+			"name": "splash_2"
+		}
+	],
+	"loop": true,
+	"pivot": [
+		64,
+		25
+	],
+	"provenance": "authored procedurally by a Claude worker, no external source; rights UNKNOWN",
+	"rows": 1,
+	"stalk_anchor": [
+		64,
+		25
+	]
+}

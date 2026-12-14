@@ -37,3 +37,6 @@ Mechanics ported from the web build into `godot/` and checked by `godot/tests/ru
 | Web export | Builds and runs in desktop Chrome (click-to-start, keyboard movement, viewer) | not tested on mobile or with browser audio; not hosted |
 | Animation viewer | Ported (V on the title screen) | 17 automated checks (mutation-checked: rest time, frame cap, pause) and screenshots of Logan and the boss; layout is Godot UI, not the web page's CSS; touch devices get a title-screen button (tested by 2 checks) |
 | Unity-only content (parallax, moving platforms, 12-room route, 13 WAVs, wand) | NOT ported | revamp/content decision |
+
+## Level 1 revamp (December 2026)
+The revamped level is NOT part of web parity: it is new content on the same player moves. `GameSim` changed only by a `world_width` variable (default equals the old constant), so the 5 golden-trace scenarios and all 170 original checks are unchanged. New behaviour is in `LevelSim` (12 new checks, 182 total). The old level remains reachable with `-- --legacy`.

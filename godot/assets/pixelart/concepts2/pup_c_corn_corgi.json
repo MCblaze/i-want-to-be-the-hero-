@@ -1,0 +1,31 @@
+{
+  "cell": [
+    96,
+    96
+  ],
+  "columns": 2,
+  "fps": {
+    "guard": 0,
+    "walk": 0
+  },
+  "frames": [
+    {
+      "clip": "walk",
+      "name": "walk"
+    },
+    {
+      "clip": "guard",
+      "name": "guard"
+    }
+  ],
+  "loop": {
+    "guard": false,
+    "walk": false
+  },
+  "pivot": [
+    48,
+    91
+  ],
+  "rows": 1,
+  "source": "authored procedurally by a Claude worker, no external source; rights UNKNOWN"
+}

@@ -91,6 +91,7 @@ var victory_delay: float = 0.0
 var ghost_timer: float = 0.0
 var result_ready: bool = false  # set when the victory delay ends (web: showResult(true))
 
+var world_width: float = WORLD_WIDTH  # LevelSim sets this for longer levels; the parity level keeps 5100
 var platforms: Array[Box] = []
 var hazards: Array[Box] = []
 var spark_x: float = 3090.0
@@ -246,7 +247,7 @@ func update(dt: float, inp: Dictionary) -> void:
 	_update_animations(dt)
 	_update_particles(dt)
 	camera_x += ((player.x - WIDTH * 0.38) - camera_x) * minf(1.0, dt * 6.0)
-	camera_x = maxf(0.0, minf(WORLD_WIDTH - WIDTH, camera_x))
+	camera_x = maxf(0.0, minf(world_width - WIDTH, camera_x))
 	shake = maxf(0.0, shake - dt)
 	flash = maxf(0.0, flash - dt)
 
@@ -312,7 +313,7 @@ func _update_player(dt: float, inp: Dictionary) -> void:
 	if not was_grounded and p.grounded:
 		p.land_timer = 0.10
 		_burst(p.x + p.w / 2.0, p.y + p.h, "#c8d6b3", 5)
-	p.x = maxf(0.0, minf(WORLD_WIDTH - p.w, p.x))
+	p.x = maxf(0.0, minf(world_width - p.w, p.x))
 
 	var attack_age := ATTACK_DURATION - p.attack_timer
 	if p.attack_timer > 0.0 and attack_age >= ATTACK_ACTIVE_START and attack_age < ATTACK_ACTIVE_END:

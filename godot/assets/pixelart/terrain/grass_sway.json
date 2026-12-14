@@ -1,0 +1,32 @@
+{
+  "cell": [
+    64,
+    32
+  ],
+  "columns": 4,
+  "fps": 6,
+  "frames": [
+    {
+      "clip": "sway",
+      "name": "sway_0"
+    },
+    {
+      "clip": "sway",
+      "name": "sway_1"
+    },
+    {
+      "clip": "sway",
+      "name": "sway_2"
+    },
+    {
+      "clip": "sway",
+      "name": "sway_3"
+    }
+  ],
+  "loop": true,
+  "pivot": [
+    32,
+    28
+  ],
+  "rows": 1
+}

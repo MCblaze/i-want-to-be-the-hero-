@@ -1,0 +1,71 @@
+{
+	"cell": [
+		48,
+		48
+	],
+	"clips": {
+		"collect": {
+			"count": 6,
+			"first": 4,
+			"fps": 12,
+			"loop": false
+		},
+		"idle": {
+			"count": 4,
+			"first": 0,
+			"fps": 6,
+			"loop": true
+		}
+	},
+	"columns": 5,
+	"fps": 6,
+	"frames": [
+		{
+			"clip": "idle",
+			"name": "idle_0"
+		},
+		{
+			"clip": "idle",
+			"name": "idle_1"
+		},
+		{
+			"clip": "idle",
+			"name": "idle_2"
+		},
+		{
+			"clip": "idle",
+			"name": "idle_3"
+		},
+		{
+			"clip": "collect",
+			"name": "collect_0"
+		},
+		{
+			"clip": "collect",
+			"name": "collect_1"
+		},
+		{
+			"clip": "collect",
+			"name": "collect_2"
+		},
+		{
+			"clip": "collect",
+			"name": "collect_3"
+		},
+		{
+			"clip": "collect",
+			"name": "collect_4"
+		},
+		{
+			"clip": "collect",
+			"name": "collect_5"
+		}
+	],
+	"loop": true,
+	"pivot": [
+		24,
+		46
+	],
+	"provenance": "authored procedurally by a Claude worker, no external source; rights UNKNOWN",
+	"rows": 2
+}

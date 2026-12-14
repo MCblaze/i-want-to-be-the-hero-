@@ -1,0 +1,45 @@
+{
+	"cell": [
+		128,
+		64
+	],
+	"columns": 4,
+	"fps": 12,
+	"frames": [
+		{
+			"clip": "idle",
+			"name": "idle"
+		},
+		{
+			"clip": "squash",
+			"name": "squash"
+		},
+		{
+			"clip": "stretch",
+			"name": "stretch"
+		},
+		{
+			"clip": "wobble",
+			"name": "wobble_1"
+		},
+		{
+			"clip": "wobble",
+			"name": "wobble_2"
+		},
+		{
+			"clip": "wobble",
+			"name": "wobble_3"
+		},
+		{
+			"clip": "wobble",
+			"name": "wobble_4"
+		}
+	],
+	"loop": true,
+	"pivot": [
+		64,
+		63
+	],
+	"provenance": "authored procedurally by a Claude worker, no external source; rights UNKNOWN",
+	"rows": 2
+}

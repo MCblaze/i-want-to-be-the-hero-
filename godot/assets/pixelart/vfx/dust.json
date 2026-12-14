@@ -1,0 +1,36 @@
+{
+  "cell": [
+    32,
+    32
+  ],
+  "columns": 5,
+  "fps": 14,
+  "frames": [
+    {
+      "clip": "dust",
+      "name": "dust_0"
+    },
+    {
+      "clip": "dust",
+      "name": "dust_1"
+    },
+    {
+      "clip": "dust",
+      "name": "dust_2"
+    },
+    {
+      "clip": "dust",
+      "name": "dust_3"
+    },
+    {
+      "clip": "dust",
+      "name": "dust_4"
+    }
+  ],
+  "loop": false,
+  "pivot": [
+    16,
+    26
+  ],
+  "rows": 1
+}

@@ -1,0 +1,67 @@
+{
+	"cell": [
+		96,
+		96
+	],
+	"clips": {
+		"stage": {
+			"loop": false
+		},
+		"sway": {
+			"loop": true
+		}
+	},
+	"columns": 4,
+	"fps": 5,
+	"frames": [
+		{
+			"clip": "stage",
+			"name": "stage_1"
+		},
+		{
+			"clip": "stage",
+			"name": "stage_2"
+		},
+		{
+			"clip": "stage",
+			"name": "stage_3"
+		},
+		{
+			"clip": "stage",
+			"name": "stage_4"
+		},
+		{
+			"clip": "sway",
+			"name": "sway_1"
+		},
+		{
+			"clip": "sway",
+			"name": "sway_2"
+		},
+		{
+			"clip": "sway",
+			"name": "sway_3"
+		},
+		{
+			"clip": "sway",
+			"name": "sway_4"
+		}
+	],
+	"leaf": {
+		"note": "flip the sprite horizontally for left-hand segments; stem columns 43..52 are flip-safe",
+		"side": "right",
+		"top_y": 58,
+		"x": [
+			43,
+			90
+		]
+	},
+	"loop": true,
+	"pivot": [
+		48,
+		95
+	],
+	"provenance": "authored procedurally by a Claude worker, no external source; rights UNKNOWN",
+	"rows": 2,
+	"stack_height": 96
+}

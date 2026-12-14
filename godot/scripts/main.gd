@@ -7,6 +7,14 @@ const H := 720.0
 const STORY := "The Hero Spark is waiting in the Sunleaf Ruins. Find it, master its power, and prove your courage to the ancient Mossback Guardian."
 
 var sim: GameSim
+var lsim: LevelSim  # same object as sim when the revamped level is loaded, else null
+var lr: LevelRenderer
+var hitstop: float = 0.0
+var idle_t := 0.0  # seconds Logan has stood still: after a few he turns to the player and waves
+var wave_anim: HeroAnim
+var pixel_art := false  # `-- --pixel`: draft pixel-art sheets (F9 toggles); off by default
+var legacy := false  # `-- --legacy` plays the original 5100 px parity level
+var level_path := "res://levels/sunleaf_1.json"
 var sfx: Sfx
 var touch: TouchControls
 var manifest: Dictionary
@@ -41,9 +49,23 @@ func _ready() -> void:
 	for i in 70:
 		motes.append({"x": float((i * 283) % int(GameSim.WORLD_WIDTH)), "y": 100.0 + float((i * 97) % 450),
 			"phase": i * 0.71, "size": 1 + (i % 3)})
-	sim = GameSim.new(manifest)
+	for a in OS.get_cmdline_user_args():
+		if a == "--legacy":
+			legacy = true
+		elif a == "--pixel":
+			pixel_art = true
+	if legacy:
+		sim = GameSim.new(manifest)
+	else:
+		lsim = LevelSim.new(manifest, JSON.parse_string(FileAccess.get_file_as_string(level_path)))
+		sim = lsim
+		lr = LevelRenderer.new(bg, glow_tex)
+		lr.enable_pixel_art(pixel_art)
 	sfx = Sfx.new()
 	add_child(sfx)
+	sfx.rich = lsim != null
+	if lsim != null:
+		sfx.start_ambient()
 	sim.rng.randomize()
 	touch = TouchControls.new()
 	touch.sim = sim
@@ -92,6 +114,7 @@ func _handle_cli() -> void:
 	var shot := ""
 	var want := "title"
 	var frames := 30
+	var at_x := -1.0
 	for a in args:
 		if a.begins_with("--screenshot="):
 			shot = a.substr(13)
@@ -99,6 +122,8 @@ func _handle_cli() -> void:
 			want = a.substr(14)
 		elif a.begins_with("--frames="):
 			frames = int(a.substr(9))
+		elif a.begins_with("--at="):  # screenshot aid (level mode): start at this world x
+			at_x = float(a.substr(5))
 		elif a == "--touch":
 			touch.force_visible = true  # show the on-screen controls on a desktop
 		elif a.begins_with("--touch-hold="):  # screenshot aid: draw these buttons as pressed
@@ -116,7 +141,24 @@ func _handle_cli() -> void:
 			sim.player.y = 540.0
 		if want == "spark":
 			sim.player.x = 2900.0
+	if lsim != null and at_x >= 0.0:
+		sim.start_game()
+		if at_x > 25.0 * 1280.0:
+			sim.collect_spark()
+		sim.player.x = at_x
+		sim.player.y = 540.0
+		sim.player.checkpoint_x = at_x
+		sim.camera_x = maxf(0.0, at_x - 400.0)
+		if want == "stalk":  # screenshot aid: the beans are in, the stalk is fully grown (or `stalk-growing`: 2 s in)
+			for b in lsim.beans:
+				b.taken = true
+			lsim.beans_collected = lsim.beans.size()
+			lsim.stalk_planted = true
+			lsim.stalk_grow_t = LevelSim.GROW_TIME
+			lsim._reset_platforms()
 	for i in frames:
+		if lsim != null:
+			lr.update(lsim, 1.0 / 60.0)
 		sim.update(1.0 / 60.0, {"right": want == "spark" or i % 40 < 20, "jump": i % 50 < 10, "jump_pressed": i % 50 == 0,
 			"attack_pressed": i % 25 == 0})
 	if want == "won":
@@ -130,6 +172,12 @@ func _handle_cli() -> void:
 
 var _shot_path := ""
 var _shot_wait := 3
+
+
+func _unhandled_key_input(e: InputEvent) -> void:
+	if lr != null and e is InputEventKey and e.pressed and not e.echo and e.keycode == KEY_F9:
+		pixel_art = not pixel_art
+		lr.enable_pixel_art(pixel_art)
 
 
 func _process(_delta: float) -> void:
@@ -167,11 +215,34 @@ func _physics_process(_delta: float) -> void:
 		"jump_pressed": Input.is_action_just_pressed("jump"),
 		"attack_pressed": Input.is_action_just_pressed("attack"),
 		"dash_pressed": Input.is_action_just_pressed("dash")}
+	if hitstop > 0.0:
+		hitstop -= 1.0 / 60.0  # a brief freeze on a sword hit makes it feel heavier
+		return
 	sim.update(1.0 / 60.0, inp)
+	if lsim != null:
+		lr.update(lsim, 1.0 / 60.0)
+		var still: bool = sim.state == "playing" and not sim.paused and sim.player.grounded and absf(sim.player.vx) < 5.0 \
+			and not (inp["left"] or inp["right"] or inp["jump"] or inp["attack_pressed"] or inp["dash_pressed"])
+		idle_t = idle_t + 1.0 / 60.0 if still else 0.0
+		if wave_anim == null:
+			wave_anim = HeroAnim.new(sim.anim_defs["logan"])
+		if idle_t > 3.0:
+			wave_anim.play("victory").update(1.0 / 60.0)
+		else:
+			wave_anim.play("victory", true)
 	_drain_sound()
 
 
 func _drain_sound() -> void:
+	if lsim != null:
+		for ev in sim.sound_events:
+			if ev[0] == 155.0 and ev[3] == "square":
+				hitstop = 0.05
+	if lr != null and lr.zone_sting:
+		lr.zone_sting = false
+		if sim.state == "playing":
+			for n in [[523.0, 523.0, 0.18, "sine", 0.03], [659.0, 659.0, 0.18, "sine", 0.03], [784.0, 988.0, 0.4, "triangle", 0.035]]:
+				sim.sound_events.append(n)
 	for ev in sim.sound_events:
 		sfx.play(ev)
 	sim.sound_events.clear()
@@ -188,17 +259,33 @@ func _draw() -> void:
 		return
 	shake_offset = Vector2((randf() - 0.5) * 14.0, (randf() - 0.5) * 10.0) if sim.shake > 0.0 else Vector2.ZERO
 	_tx(Vector2.ZERO)
-	_draw_background()
-	_draw_motes()
-	_draw_platforms()
-	_draw_hazards()
-	_draw_checkpoint()
-	_draw_spark()
-	_draw_entities()
-	_draw_particles()
+	if lsim != null:
+		lr.draw_background(self, lsim)
+		lr.draw_motes(self, lsim)
+		lr.draw_terrain(self, lsim)
+		lr.draw_hazards(self, lsim)
+		lr.draw_props(self, lsim)
+		_draw_spark()
+		lr.draw_extras(self, lsim)
+		_draw_entities()
+		_draw_particles()
+		lr.draw_overlay(self, lsim)
+		lr.draw_foreground(self, lsim)
+	else:
+		_draw_background()
+		_draw_motes()
+		_draw_platforms()
+		_draw_hazards()
+		_draw_checkpoint()
+		_draw_spark()
+		_draw_entities()
+		_draw_particles()
 	draw_set_transform_matrix(Transform2D.IDENTITY)
 	if sim.state == "playing":
-		_draw_hud()
+		if lsim != null:
+			lr.draw_hud(self, lsim)
+		else:
+			_draw_hud()
 	if sim.flash > 0.0:
 		draw_rect(Rect2(0, 0, W, H), Color(1, 0.945, 0.698, minf(0.65, sim.flash)))
 	if sim.state == "title":
@@ -303,6 +390,8 @@ func _draw_anim(id: String, anim: HeroAnim, foot_x: float, foot_y: float, direct
 func _draw_entities() -> void:
 	var cam := sim.camera_x
 	for g in sim.ghosts:
+		if lsim != null:
+			_draw_glow(g.x - cam, g.y - 30.0, 46.0, Color(0.55, 0.95, 1.0, g.life / 0.16 * 0.35))
 		_draw_anim("logan", g.animation, g.x - cam, g.y, g.direction, g.life / 0.16 * 0.26)
 	for e in sim.enemies:
 		if not e.alive and e.death_time >= 0.75:
@@ -319,21 +408,50 @@ func _draw_entities() -> void:
 	var pa := 0.4 if (p.invulnerable > 0.0 and int(floor(p.invulnerable * 18.0)) % 2 != 0) else 1.0
 	if p.has_spark:
 		_draw_glow(p.x - cam + p.w / 2.0, p.y + p.h / 2.0, 54.0, Color8(255, 209, 92))
-	_draw_anim("logan", p.animation, p.x - cam + p.w / 2.0, p.y + p.h, p.dir, pa)
+	if lsim != null and idle_t > 3.0 and wave_anim != null:
+		# fourth wall: after a few idle seconds Logan grins and waves at the player, with a little bob
+		var bob := sin(idle_t * 5.0) * 2.0
+		_draw_anim("logan", wave_anim, p.x - cam + p.w / 2.0, p.y + p.h + bob, p.dir, pa)
+		var hx := p.x - cam + p.w / 2.0 - 4.0
+		for k in 3:
+			var ph := fposmod(idle_t * 0.8 + k * 0.33, 1.0)
+			_draw_glow(hx + (k - 1) * 14.0, p.y - 14.0 - ph * 40.0, 8.0, Color(1.0, 0.8, 0.9, 1.0 - ph))
+	else:
+		_draw_anim("logan", p.animation, p.x - cam + p.w / 2.0, p.y + p.h, p.dir, pa)
 	var age := GameSim.ATTACK_DURATION - p.attack_timer
 	if p.attack_timer > 0.0 and age >= GameSim.ATTACK_ACTIVE_START and age < GameSim.ATTACK_ACTIVE_END:
-		var cx := p.x - cam + p.w / 2.0 + p.dir * 38.0
+		var long := lsim != null
+		var reach := 58.0 if long else 38.0
+		var rad := 56.0 if long else 32.0
+		var cx := p.x - cam + p.w / 2.0 + p.dir * reach
 		var cy := p.y + 31.0
 		var col := Color("fff4a8") if p.has_spark else Color("ead49c")
-		var a0 := -1.1 if p.dir > 0 else PI - 1.1
-		var a1 := 1.1 if p.dir > 0 else PI + 1.1
-		draw_arc(Vector2(cx, cy), 32.0, a0, a1, 16, col, 4.0)
+		var prog := clampf((age - GameSim.ATTACK_ACTIVE_START) / (GameSim.ATTACK_ACTIVE_END - GameSim.ATTACK_ACTIVE_START), 0.0, 1.0)
+		for k in (4 if long else 1):  # a fading trail of arcs, thinnest and faintest last
+			var back := k * 0.16
+			var a0 := (-1.25 + back) if p.dir > 0 else PI - 1.25 + back
+			var a1 := (1.25 - back * 0.4) if p.dir > 0 else PI + 1.25 - back * 0.4
+			var c2 := Color(col, (1.0 - k * 0.24) * (1.0 - prog * 0.5))
+			draw_arc(Vector2(cx, cy), rad - k * 5.0, a0, a1, 20, c2, 6.0 - k)
+		if long:
+			var tip := Vector2(cx + p.dir * rad * 0.8, cy)
+			_draw_glow(tip.x, tip.y, 34.0 + prog * 18.0, Color(1.0, 0.95, 0.6, 0.8 * (1.0 - prog)))
 
 
 func _draw_particles() -> void:
 	for pt in sim.particles:
 		var c := Color(pt["color"])
 		c.a = maxf(0.0, pt["life"] / pt["max"])
+		var kind: String = pt.get("kind", "")
+		if kind == "ring":
+			var k := 1.0 - c.a
+			draw_arc(Vector2(pt["x0"] - sim.camera_x, pt["y0"]), float(pt["size"]) * (0.25 + 0.75 * k), 0.0, TAU, 28, c, 3.0 * c.a + 1.0)
+			continue
+		if kind == "glow":
+			_draw_glow(pt["x"] - sim.camera_x, pt["y"], float(pt["size"]) * (0.6 + c.a), Color(c.r, c.g, c.b, c.a))
+			continue
+		if lsim != null and float(pt["size"]) >= 3.0 and c.a > 0.0 and String(pt["color"]) != "#d6c797":
+			_draw_glow(pt["x"] - sim.camera_x, pt["y"], float(pt["size"]) * 2.2, Color(c.r, c.g, c.b, c.a * 0.55))
 		draw_rect(Rect2(roundf(pt["x"] - sim.camera_x), roundf(pt["y"]), pt["size"], pt["size"]), c)
 
 
@@ -376,6 +494,9 @@ func _draw_hud() -> void:
 
 
 func _panel(title_kicker: String, title: String, body: String, button: String, extra: String) -> void:
+	if lsim != null:
+		lr.draw_panel(self, title_kicker, title, body, button, extra)
+		return
 	draw_rect(Rect2(0, 0, W, H), Color(4 / 255.0, 20 / 255.0, 18 / 255.0, 0.72))
 	var cx := W / 2.0
 	_text(title_kicker.to_upper(), Vector2(0, 200), 20, Color("ffd15c"), HORIZONTAL_ALIGNMENT_CENTER, W)
