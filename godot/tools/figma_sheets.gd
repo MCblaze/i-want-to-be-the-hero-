@@ -7,12 +7,18 @@ func _init() -> void:
 	DirAccess.make_dir_recursive_absolute(out)
 	var meta := []
 	var srcs := []
-	for fam in ["terrain", "props", "creatures", "vfx", "hud"]:
+	var only_concepts := OS.get_cmdline_user_args().size() > 1 and OS.get_cmdline_user_args()[1] == "concepts2"
+	if only_concepts:
+		var dc := DirAccess.open("res://assets/pixelart/concepts2")
+		for f in dc.get_files():
+			if f.ends_with(".png") and not f.begins_with("_"):
+				srcs.append(["concepts2", "res://assets/pixelart/concepts2/" + f.get_basename(), f.get_basename()])
+	for fam in ([] if only_concepts else ["terrain", "props", "creatures", "vfx", "hud"]):
 		var d := DirAccess.open("res://assets/pixelart/" + fam)
 		for f in d.get_files():
 			if f.ends_with(".png") and not f.begins_with("_"):
 				srcs.append([fam, "res://assets/pixelart/%s/%s" % [fam, f.get_basename()], f.get_basename()])
-	for id in ["logan-animations", "thornling-animations", "mossback-guardian-animations"]:
+	for id in ([] if only_concepts else ["logan-animations", "thornling-animations", "mossback-guardian-animations"]):
 		srcs.append(["approved", "res://assets/animations/" + id, id])
 	for e in srcs:
 		var img := Image.new()
