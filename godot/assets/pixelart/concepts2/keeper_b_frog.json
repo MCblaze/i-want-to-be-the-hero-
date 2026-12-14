@@ -1,0 +1,63 @@
+{
+	"cell": [
+		64,
+		64
+	],
+	"clips": {
+		"idle": {
+			"count": 4,
+			"first": 0,
+			"fps": 6,
+			"loop": true
+		},
+		"talk": {
+			"count": 4,
+			"first": 4,
+			"fps": 8,
+			"loop": true
+		}
+	},
+	"columns": 4,
+	"fps": 6,
+	"frames": [
+		{
+			"clip": "idle",
+			"name": "idle_0"
+		},
+		{
+			"clip": "idle",
+			"name": "idle_1"
+		},
+		{
+			"clip": "idle",
+			"name": "idle_2"
+		},
+		{
+			"clip": "idle",
+			"name": "idle_3"
+		},
+		{
+			"clip": "talk",
+			"name": "talk_0"
+		},
+		{
+			"clip": "talk",
+			"name": "talk_1"
+		},
+		{
+			"clip": "talk",
+			"name": "talk_2"
+		},
+		{
+			"clip": "talk",
+			"name": "talk_3"
+		}
+	],
+	"loop": true,
+	"pivot": [
+		32,
+		62
+	],
+	"provenance": "authored procedurally by a Claude worker, no external source; rights UNKNOWN",
+	"rows": 2
+}

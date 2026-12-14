@@ -1,0 +1,109 @@
+{
+	"cell": [
+		64,
+		64
+	],
+	"clips": {
+		"burst": {
+			"count": 6,
+			"first": 12,
+			"fps": 14,
+			"loop": false
+		},
+		"idle": {
+			"count": 6,
+			"first": 0,
+			"fps": 6,
+			"loop": true
+		},
+		"lit": {
+			"count": 6,
+			"first": 6,
+			"fps": 8,
+			"loop": true
+		}
+	},
+	"columns": 6,
+	"fps": 6,
+	"frames": [
+		{
+			"clip": "idle",
+			"name": "idle_0"
+		},
+		{
+			"clip": "idle",
+			"name": "idle_1"
+		},
+		{
+			"clip": "idle",
+			"name": "idle_2"
+		},
+		{
+			"clip": "idle",
+			"name": "idle_3"
+		},
+		{
+			"clip": "idle",
+			"name": "idle_4"
+		},
+		{
+			"clip": "idle",
+			"name": "idle_5"
+		},
+		{
+			"clip": "lit",
+			"name": "lit_0"
+		},
+		{
+			"clip": "lit",
+			"name": "lit_1"
+		},
+		{
+			"clip": "lit",
+			"name": "lit_2"
+		},
+		{
+			"clip": "lit",
+			"name": "lit_3"
+		},
+		{
+			"clip": "lit",
+			"name": "lit_4"
+		},
+		{
+			"clip": "lit",
+			"name": "lit_5"
+		},
+		{
+			"clip": "burst",
+			"name": "burst_0"
+		},
+		{
+			"clip": "burst",
+			"name": "burst_1"
+		},
+		{
+			"clip": "burst",
+			"name": "burst_2"
+		},
+		{
+			"clip": "burst",
+			"name": "burst_3"
+		},
+		{
+			"clip": "burst",
+			"name": "burst_4"
+		},
+		{
+			"clip": "burst",
+			"name": "burst_5"
+		}
+	],
+	"loop": true,
+	"pivot": [
+		32,
+		32
+	],
+	"provenance": "authored procedurally by a Claude worker, no external source; rights UNKNOWN",
+	"rows": 3
+}
