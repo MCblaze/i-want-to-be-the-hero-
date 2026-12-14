@@ -453,7 +453,7 @@ func _test_level(manifest: Dictionary) -> void:
 	_check(TileSheet.load_sheet("hud", "frame").nine.has("left"), "pixel sheets: the HUD frame carries its nine-patch margins")
 	var lr_t := LevelRenderer.new(null, null)
 	lr_t.enable_pixel_art(true)
-	_check(lr_t.S.size() == 15, "pixel sheets: the renderer loads all 15 wired sheets when the switch is on")
+	_check(lr_t.S.size() == 20, "pixel sheets: the renderer loads the 15 round-1 sheets plus 5 round-2 prop sheets (keeper not drawn yet) when the switch is on")
 	var lr_o := LevelRenderer.new(null, null)
 	lr_o.enable_pixel_art(false)
 	_check(lr_o.S.is_empty() and not lr_o.pix, "pixel sheets: with the switch off nothing loads, so the original art stays the default")
